@@ -6,10 +6,17 @@
 <title>Vinyl</title>
 <meta name="apple-mobile-web-app-title" content="Vinyl">
 <meta name="application-name" content="Vinyl">
+<!-- iPhone/iPad: chạy toàn màn hình khi mở từ icon, thanh trạng thái nền đen cho hợp giao diện tối -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script>
   // Mở bằng ".../nhac" (thiếu dấu /) thì chuyển sang ".../nhac/" để các file đi kèm tải đúng chỗ
   if (!location.pathname.endsWith('/') && !/\.[a-z0-9]+$/i.test(location.pathname))
     location.replace(location.pathname + '/' + location.search + location.hash);
+  // Đánh dấu iPhone/iPad (kể cả iPad giả làm máy Mac) để CSS ẩn các nút iOS không hỗ trợ
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+    document.documentElement.classList.add('ios');
 </script>
 <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
 <link rel="icon" href="favicon.png" sizes="48x48">
@@ -461,6 +468,10 @@
   .np-mobile-ctrls .ctrls { justify-content: space-between; }
   .np-mobile-ctrls #playBtn2 { width: 60px; height: 60px; border-radius: 50%; background: #fff; color: #1a0d33; }
   .np-mobile-ctrls .seek { display: flex !important; }
+  /* iPhone/iPad */
+  .ios body { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+  .ios input:not([type=range]), .ios textarea, .ios select { font-size: 16px !important; }   /* chữ < 16px làm Safari tự phóng to khi gõ */
+  .ios #vol, .ios #fsBtn, .ios label:has(> #dirIn) { display: none !important; }   /* iOS không cho web chỉnh âm lượng, toàn màn hình, chọn thư mục */
 </style>
 </head>
 <body>
@@ -661,13 +672,13 @@
 <dialog id="iosDlg">
   <div class="dlg-head">
     <div><div class="dlg-icon"><svg class="i"><use href="#i-download"/></svg></div>
-      <div><h3>Cài app lên iPhone</h3><p>Chỉ làm được bằng Safari</p></div></div>
+      <div><h3>Cài app lên iPhone</h3><p>Nên dùng Safari</p></div></div>
     <button class="icon-btn" data-close><svg class="i"><use href="#i-x"/></svg></button>
   </div>
   <ol style="margin:0 0 6px;padding-left:20px;line-height:2">
-    <li>Mở trang này bằng <b>Safari</b> (không dùng Chrome hay Zalo).</li>
-    <li>Bấm nút <b>Chia sẻ</b> <span style="display:inline-block;border:1.5px solid currentColor;border-radius:4px;padding:0 5px;font-size:12px">↑</span> ở thanh dưới.</li>
-    <li>Kéo xuống, chọn <b>Thêm vào MH chính</b> (Add to Home Screen) → <b>Thêm</b>.</li>
+    <li>Mở trang này bằng <b>Safari</b> (không mở trong Zalo, Messenger).</li>
+    <li>Bấm nút <b>Chia sẻ</b> <span style="display:inline-block;border:1.5px solid currentColor;border-radius:4px;padding:0 5px;font-size:12px">↑</span>. iOS mới: bấm <b>⋯</b> rồi <b>Chia sẻ</b>.</li>
+    <li>Kéo xuống, chọn <b>Thêm vào MH chính</b> (Add to Home Screen), bật <b>Mở dưới dạng ứng dụng web</b> nếu có → <b>Thêm</b>.</li>
     <li>Mở app từ icon chữ <b>N</b> tím và <b>đăng nhập lại bằng mã mời</b> một lần.</li>
   </ol>
   <p class="hint" style="margin-top:10px">Nút ☁↑ để tải nhạc lên chỉ hiện sau khi đăng nhập.</p>
@@ -2174,7 +2185,7 @@ function sleepMenu(anchor) {
 
 // ---------- Bộ phân tích âm thanh cho vòng sóng (chỉ máy tính: trên điện thoại Web Audio có thể làm nhạc ngắt khi tắt màn hình) ----------
 const beat = { ctx: null, an: null, buf: null, level: 0, raf: 0 };
-const canBeat = matchMedia('(pointer: fine)').matches && !/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const canBeat = matchMedia('(pointer: fine)').matches && !/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) && !document.documentElement.classList.contains('ios') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 function startBeat() {
   if (!canBeat) return;
   try {
@@ -2330,7 +2341,10 @@ async function play(id, fromAuto) {
   flow.fadeIn = !!fromAuto && settings.fade > 0; flow.preloaded = null;
   curId = id; userQ.delete(id); audio.src = curUrl; queueArt([t], true);
   if (flow.fadeIn) audio.volume = 0; else applyVolume();
-  audio.play().catch(() => {});
+  audio.play().catch(e => {
+    // Safari chỉ cho phát khi vừa chạm màn hình; lúc tải bài từ bộ nhớ lâu quá thì mất "lượt chạm" → nhắc bấm Phát
+    if (e?.name === 'NotAllowedError') { renderPlayState(); toast('Bấm nút ▶ để bắt đầu nghe'); }
+  });
   renderNow(); markPlayingRows();
 }
 // Mỗi nhịp thời gian: mờ dần cuối bài / to dần đầu bài, và tải trước bài kế tiếp
@@ -2751,15 +2765,18 @@ if ('mediaSession' in navigator) {
   on('nexttrack', () => step(1));
   on('previoustrack', () => step(-1));
   on('seekto', e => { if (e.fastSeek && 'fastSeek' in audio) audio.fastSeek(e.seekTime); else audio.currentTime = e.seekTime; updatePositionState(); });
-  on('seekbackward', e => { audio.currentTime = Math.max(0, audio.currentTime - (e.seekOffset || 10)); updatePositionState(); });
-  on('seekforward', e => { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + (e.seekOffset || 10)); updatePositionState(); });
+  // iPhone: có nút tua ±10 giây thì màn hình khóa thay mất nút Bài trước/Bài sau → trên iOS bỏ 2 nút này
+  if (!document.documentElement.classList.contains('ios')) {
+    on('seekbackward', e => { audio.currentTime = Math.max(0, audio.currentTime - (e.seekOffset || 10)); updatePositionState(); });
+    on('seekforward', e => { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + (e.seekOffset || 10)); updatePositionState(); });
+  }
   audio.addEventListener('play', () => { ms.playbackState = 'playing'; updatePositionState(); });
   audio.addEventListener('pause', () => { ms.playbackState = 'paused'; updatePositionState(); });
   for (const ev of ['loadedmetadata', 'seeked', 'ratechange']) audio.addEventListener(ev, updatePositionState);
 }
 
 // Chẩn đoán thanh điều khiển trên thông báo: ghi lại sự kiện phát nhạc + trạng thái, để chụp màn hình gửi lại
-window.APP_VER = 'v28';   // nhớ tăng cùng VERSION trong sw.js
+window.APP_VER = 'v29';   // nhớ tăng cùng VERSION trong sw.js
 const diagLog = [];
 const dlog = m => { diagLog.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (diagLog.length > 40) diagLog.shift(); if (!$('diagOut').classList.contains('hidden')) renderDiag(); };
 for (const ev of ['play', 'playing', 'pause', 'ended', 'stalled', 'waiting', 'error', 'emptied', 'loadedmetadata'])
