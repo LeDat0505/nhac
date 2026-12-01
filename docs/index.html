@@ -964,12 +964,23 @@ function setStatus(msg, keep) {
 }
 
 // Gom nhóm theo album / ca sĩ
+// ---------- Tên ca sĩ: tách bài nhiều ca sĩ (A ft. B, A x B, A & B, A, B) và gộp các cách viết khác nhau ----------
+// "Sơn Tùng M-TP", "Son Tung MTP", "SƠN TÙNG M-TP" → cùng một ca sĩ (bỏ dấu, hoa/thường, dấu câu)
+const ARTIST_SEP = /\s*[,;]\s*|\s+(?:&|\+|\/|x|×|vs\.?|feat\.?|ft\.?|featuring)\s+/i;
+const artistKey = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '');
+function splitArtists(s) {
+  const parts = String(s || '').replace(/[()[\]]/g, ' ').split(ARTIST_SEP).map(x => x.trim()).filter(x => artistKey(x));
+  return parts.length ? parts : ['Không rõ ca sĩ'];
+}
+const artistKeys = t => splitArtists(t.artist).map(artistKey);
 function albums() {
   const m = new Map();
   for (const t of live()) {
     if (!t.album) continue;
-    const key = t.album + '\u0001' + (t.albumArtist || t.artist);
-    if (!m.has(key)) m.set(key, { key, name: t.album, artist: t.albumArtist || t.artist, list: [], added: 0 });
+    // album gom theo ca sĩ chính, để các bài "A ft. B", "A ft. C" trong cùng album không bị tách ra
+    const main = t.albumArtist || splitArtists(t.artist)[0];
+    const key = t.album + '\u0001' + artistKey(main);
+    if (!m.has(key)) m.set(key, { key, name: t.album, artist: main, list: [], added: 0 });
     const a = m.get(key); a.list.push(t); a.added = Math.max(a.added, t.added || 0);
   }
   for (const a of m.values()) a.list.sort((x, y) => (parseInt(x.track) || 999) - (parseInt(y.track) || 999) || x.title.localeCompare(y.title, 'vi'));
@@ -977,11 +988,16 @@ function albums() {
 }
 function artists() {
   const m = new Map();
-  for (const t of live()) {
-    const name = t.artist || 'Không rõ ca sĩ';
-    if (!m.has(name)) m.set(name, { key: name, name, list: [] });
-    m.get(name).list.push(t);
+  for (const t of live()) for (const name of splitArtists(t.artist)) {
+    const key = artistKey(name);
+    if (!m.has(key)) m.set(key, { key, name, list: [], spell: new Map() });
+    const a = m.get(key);
+    if (a.list[a.list.length - 1] !== t) a.list.push(t);   // "A, a" trong cùng một bài → chỉ tính một lần
+    a.spell.set(name, (a.spell.get(name) || 0) + 1);
   }
+  // Tên hiển thị: cách viết dùng nhiều nhất; bằng nhau thì chọn bản có dấu tiếng Việt
+  const marks = s => s.normalize('NFD').length - s.length;
+  for (const a of m.values()) { a.name = [...a.spell].sort((x, y) => y[1] - x[1] || marks(y[0]) - marks(x[0]))[0][0]; delete a.spell; }
   return [...m.values()].sort((a, b) => b.list.length - a.list.length || a.name.localeCompare(b.name, 'vi'));
 }
 const firstArt = list => { for (const t of list) { const u = artUrl(t); if (u) return u; } return null; };
@@ -1569,11 +1585,11 @@ function computeRecs() {
   for (const t of all) {
     const s = S(t.id), w = s.p - s.s * 0.5 + (t.liked ? 2 : 0);
     if (!w) continue;
-    const a = normName(t.artist); aff.set(a, (aff.get(a) || 0) + w);
+    for (const a of artistKeys(t)) aff.set(a, (aff.get(a) || 0) + w);   // bài "A ft. B" tính cho cả A và B
     if (t.album) { const al = normName(t.album); albAff.set(al, (albAff.get(al) || 0) + w); }
   }
   const forYou = all.filter(t => S(t.id).p <= 1 && now - S(t.id).l > 3 * DAY && normName(t.artist) !== UNKNOWN_ARTIST)
-    .map(t => ({ t, sc: (aff.get(normName(t.artist)) || 0) + (t.album ? (albAff.get(normName(t.album)) || 0) * 0.5 : 0) - S(t.id).s * 2 + Math.random() * 0.8 }))
+    .map(t => ({ t, sc: Math.max(...artistKeys(t).map(k => aff.get(k) || 0)) +(t.album ? (albAff.get(normName(t.album)) || 0) * 0.5 : 0) - S(t.id).s * 2 + Math.random() * 0.8 }))
     .filter(o => o.sc > 1).sort((a, b) => b.sc - a.sc).slice(0, 12).map(o => o.t);
   const friends = all.filter(t => t.cloud && t.by && t.by !== cloud.user && now - (t.added || 0) < 21 * DAY && !S(t.id).p)
     .sort((a, b) => (b.added || 0) - (a.added || 0)).slice(0, 12);
@@ -1586,8 +1602,9 @@ function computeRecs() {
     for (const g of [forYou, friends, liked, again, fresh]) { const t = g[i]; if (t && !used.has(t.id)) { used.add(t.id); mix.push(t); } }
   Object.assign(recLists, { foryou: forYou, friends, again, mix });
   // ca sĩ hay nghe nhất → hạt giống cho mục Khám phá
-  const top = [...aff.entries()].filter(([a, w]) => a && a !== UNKNOWN_ARTIST && w > 0).sort((a, b) => b[1] - a[1]).slice(0, 4)
-    .map(([a]) => all.find(t => normName(t.artist) === a)?.artist).filter(Boolean);
+  const byKey = new Map(artists().map(a => [a.key, a.name])), unknownKey = artistKey('Không rõ ca sĩ');
+  const top = [...aff.entries()].filter(([a, w]) => a && a !== unknownKey && w > 0).sort((a, b) => b[1] - a[1]).slice(0, 4)
+    .map(([a]) => byKey.get(a)).filter(Boolean);
   recLists.seeds = top.length ? top : artists().filter(a => normName(a.name) !== UNKNOWN_ARTIST).slice(0, 4).map(a => a.name);
   return recLists;
 }
@@ -1758,7 +1775,8 @@ function renderMain() {
   if (q) {
     const hits = live().filter(t => (t.title + ' ' + t.artist + ' ' + t.album).toLowerCase().includes(q));
     const al = albums().filter(a => (a.name + ' ' + a.artist).toLowerCase().includes(q)).slice(0, 8);
-    const ar = artists().filter(a => a.name.toLowerCase().includes(q)).slice(0, 8);
+    const qk = artistKey(q);   // gõ "son tung" vẫn ra "Sơn Tùng M-TP"
+    const ar = artists().filter(a => a.name.toLowerCase().includes(q) || (qk && a.key.includes(qk))).slice(0, 8);
     if (ar.length || al.length) html += `<section><div class="sec-head"><h2 class="sec">Ca sĩ & album</h2></div><div class="mixes">${ar.map(artistCard).join('')}${al.map(albumCard).join('')}</div></section>`;
     html += `<section><div class="sec-head"><h2 class="sec">Bài hát</h2><span class="t2">${hits.length} kết quả</span></div>${hits.length ? rowsHTML(hits) : '<p class="t2">Không tìm thấy bài nào.</p>'}</section>`;
     setMain(main, html, pillScroll); bindRows(main, hits, `Kết quả tìm “${$('search').value.trim()}”`); return;
@@ -2124,7 +2142,7 @@ addEventListener('resize', () => { if (innerWidth > 760) $('menuShade').classLis
 function trackMenu(id, anchor) {
   const t = tracks.find(x => x.id === id); if (!t) return;
   const inPl = view.type === 'playlist' ? allPl().find(x => x.id === view.key) : null;
-  const al = t.album ? albums().find(a => a.list.includes(t)) : null, ar = artists().find(a => a.list.includes(t));
+  const al = t.album ? albums().find(a => a.list.includes(t)) : null, ars = artists().filter(a => a.list.includes(t));
   const canDel = !t.cloud || cloud.owner || t.by === cloud.user;
   const items = [
     { label: 'Phát tiếp theo', icon: 'next-up', run: () => enqueue([id], 'next') },
@@ -2135,7 +2153,7 @@ function trackMenu(id, anchor) {
     ...(inPl && plTracks(inPl).includes(t) ? [{ label: 'Bỏ khỏi playlist này', icon: 'x', run: () => removeFromPl(inPl, id) }] : []),
     { sep: true },
     { label: t.liked ? 'Bỏ thích' : 'Thích', icon: 'heart', run: () => toggleLike(id) },
-    ...(ar ? [{ label: 'Tới ca sĩ: ' + ar.name, icon: 'user', run: () => { closeNpOnMobile(); go({ type: 'artist', key: ar.key }); } }] : []),
+    ...ars.map(ar => ({ label: 'Tới ca sĩ: ' + ar.name, icon: 'user', run: () => { closeNpOnMobile(); go({ type: 'artist', key: ar.key }); } })),
     ...(al ? [{ label: 'Tới album: ' + al.name, icon: 'disc', run: () => { closeNpOnMobile(); go({ type: 'album', key: al.key }); } }] : []),
     ...(canDel ? [{ sep: true }, { label: t.cloud ? 'Xóa khỏi thư viện chung' : t.folderId ? 'Ẩn khỏi app' : 'Xóa khỏi thư viện', icon: 'x', danger: true, run: () => removeTrack(id) }] : []),
   ];
@@ -2369,7 +2387,8 @@ function autoplayTracks() {
   const recent = new Set(queue.slice(-60)), now = Date.now();
   const ok = t => t && !recent.has(t.id) && t.id !== curId && now - S(t.id).l > 6 * 3600e3;
   const r = computeRecs();
-  const sameArtist = cur ? live().filter(t => ok(t) && normName(t.artist) === normName(cur.artist)).sort((a, b) => S(a.id).p - S(b.id).p) : [];
+  const curKeys = new Set(cur ? artistKeys(cur) : []);
+  const sameArtist = cur ? live().filter(t => ok(t) && artistKeys(t).some(k => curKeys.has(k))).sort((a, b) => S(a.id).p - S(b.id).p) : [];
   const groups = [sameArtist.slice(0, 3), r.foryou, r.friends, live().filter(t => ok(t) && t.liked), live().filter(ok).sort(() => Math.random() - 0.5)];
   const out = [], used = new Set();
   for (let i = 0; out.length < 10 && i < 12; i++)
@@ -2776,7 +2795,7 @@ if ('mediaSession' in navigator) {
 }
 
 // Chẩn đoán thanh điều khiển trên thông báo: ghi lại sự kiện phát nhạc + trạng thái, để chụp màn hình gửi lại
-window.APP_VER = 'v29';   // nhớ tăng cùng VERSION trong sw.js
+window.APP_VER = 'v30';   // nhớ tăng cùng VERSION trong sw.js
 const diagLog = [];
 const dlog = m => { diagLog.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (diagLog.length > 40) diagLog.shift(); if (!$('diagOut').classList.contains('hidden')) renderDiag(); };
 for (const ev of ['play', 'playing', 'pause', 'ended', 'stalled', 'waiting', 'error', 'emptied', 'loadedmetadata'])
