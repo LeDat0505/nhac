@@ -5,7 +5,9 @@
   "description": "App nghe nhạc cá nhân + thư viện chung (Cloudflare Workers + Backblaze B2)",
   "scripts": {
     "deploy": "wrangler deploy",
-    "logs": "wrangler tail"
+    "logs": "wrangler tail",
+    "test": "node tests/run-all.mjs",
+    "dev": "node tests/mock-server.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.168.0"

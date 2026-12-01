@@ -46,7 +46,11 @@
   /* Ambient: ánh sáng màu tỏa từ ảnh bìa (ảnh thu nhỏ 32×32 rồi làm nhòe, rẻ cho máy) */
   #ambient { position: fixed; inset: -15%; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 1.2s; mix-blend-mode: screen; }
   #ambient.on { opacity: var(--amb-o, .7); }
-  #ambient .amb-pulse { position: absolute; inset: 0; }
+  #ambient .amb-pulse { position: absolute; inset: 0; will-change: transform, opacity; }
+  /* Viền sáng quanh màn hình, nhảy theo nhịp (chỉ đổi độ trong suốt → nhẹ máy) */
+  #ambEdge { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; mix-blend-mode: screen; will-change: opacity;
+             box-shadow: inset 0 0 90px 12px rgb(var(--amb, 192, 38, 211)), inset 0 0 220px 40px rgba(var(--amb, 192, 38, 211), .35); }
+  body:not(.amb-on) #ambEdge { display: none; }
   #ambient canvas { position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(80px) saturate(1.6); opacity: 0; transition: opacity 1.8s ease; }
   #ambient canvas.show { opacity: 1; }
   .vinyl-wrap { isolation: isolate; }
@@ -462,6 +466,7 @@
 <body>
 <div id="bg-layer" class="bg-obsidian"></div>
 <div id="bg-tint"></div>
+<div id="ambEdge" aria-hidden="true"></div>
 <div id="ambient" aria-hidden="true"><div class="amb-pulse"><canvas width="32" height="32"></canvas><canvas width="32" height="32"></canvas></div></div>
 <div id="toasts"></div>
 
@@ -2499,12 +2504,23 @@ async function updateAmbient(t = tracks.find(x => x.id === curId), art = artUrl(
 function ambLoop(ts) {
   amb.raf = 0;
   const pulse = $('ambient').firstElementChild;
-  if (!settings.ambient || document.hidden || audio.paused || reduceMotion) { pulse.style.opacity = ''; return; }
+  const edge = $('ambEdge');
+  if (!settings.ambient || document.hidden || audio.paused || reduceMotion) { pulse.style.opacity = pulse.style.transform = edge.style.opacity = ''; return; }
   let lvl;
-  if (beat.an && beat.buf) { beat.an.getByteFrequencyData(beat.buf); let sum = 0; for (let i = 1; i <= 6; i++) sum += beat.buf[i]; lvl = Math.pow(sum / (6 * 255), 2); }
-  else lvl = 0.5 + 0.3 * Math.sin(ts * 0.0021) + 0.2 * Math.sin(ts * 0.0047);
-  amb.lvl = amb.lvl * 0.85 + lvl * 0.15;
-  pulse.style.opacity = (0.72 + amb.lvl * 0.28).toFixed(3);
+  if (beat.an && beat.buf) {   // máy tính: năng lượng tiếng bass thật, tự cân theo độ to của bài (bài nhỏ tiếng vẫn nhảy rõ)
+    beat.an.getByteFrequencyData(beat.buf); let sum = 0; for (let i = 1; i <= 6; i++) sum += beat.buf[i];
+    const e = sum / (6 * 255);
+    amb.peak = Math.max(e, (amb.peak || 0.3) * 0.995, 0.15);
+    lvl = Math.pow(Math.min(1, e / amb.peak), 3);
+  } else {   // điện thoại: mô phỏng nhịp trống ~118 BPM (bật lên nhanh, tắt dần), lâu lâu nhịp mạnh hơn
+    const beatLen = 508, ph = (ts % beatLen) / beatLen, n = Math.floor(ts / beatLen);
+    lvl = Math.exp(-ph * 5) * (n % 4 === 0 ? 1 : n % 2 ? 0.55 : 0.75) + 0.1 * Math.sin(ts * 0.0013);
+  }
+  amb.lvl = lvl > amb.lvl ? amb.lvl * 0.45 + lvl * 0.55 : amb.lvl * 0.9 + lvl * 0.1;   // lên nhanh, xuống chậm như sóng âm
+  const v = Math.max(0, Math.min(1, amb.lvl));
+  pulse.style.opacity = (0.55 + v * 0.45).toFixed(3);
+  pulse.style.transform = `scale(${(1 + v * 0.07).toFixed(4)})`;
+  edge.style.opacity = (v * 0.9).toFixed(3);
   amb.raf = requestAnimationFrame(ambLoop);
 }
 function startAmbPulse() { if (!amb.raf && settings.ambient && !reduceMotion) amb.raf = requestAnimationFrame(ambLoop); }
@@ -2743,7 +2759,7 @@ if ('mediaSession' in navigator) {
 }
 
 // Chẩn đoán thanh điều khiển trên thông báo: ghi lại sự kiện phát nhạc + trạng thái, để chụp màn hình gửi lại
-window.APP_VER = 'v27';   // nhớ tăng cùng VERSION trong sw.js
+window.APP_VER = 'v28';   // nhớ tăng cùng VERSION trong sw.js
 const diagLog = [];
 const dlog = m => { diagLog.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (diagLog.length > 40) diagLog.shift(); if (!$('diagOut').classList.contains('hidden')) renderDiag(); };
 for (const ev of ['play', 'playing', 'pause', 'ended', 'stalled', 'waiting', 'error', 'emptied', 'loadedmetadata'])
