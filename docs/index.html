@@ -2323,7 +2323,23 @@ function playList(list, startId, ctx, forceShuffle) {
   play(startId || queue[0]);
 }
 // Trạng thái tự qua bài: đếm lỗi liên tiếp (tránh nhảy vòng vô tận), mờ dần/to dần, tải trước bài kế
-const flow = { errors: 0, fadeIn: false, preloaded: null };
+// fadeIn = số giây to dần ở đầu bài (0 = không); out = đang hạ nhỏ nhanh trước khi đổi bài; tok = lượt bấm bài mới nhất
+const flow = { errors: 0, fadeIn: 0, preloaded: null, out: false, tok: 0 };
+const noVolume = () => document.documentElement.classList.contains('ios');   // iPhone không cho web chỉnh âm lượng
+const curve = k => k * k;   // tai nghe âm lượng theo kiểu "log": hạ theo bình phương nghe đều tai hơn hạ thẳng
+// Bấm qua bài khi đang nghe: hạ nhỏ thật nhanh rồi mới đổi, thay vì cắt ngang nghe "bụp"
+function fadeOutQuick(ms) {
+  if (audio.paused || noVolume() || settings.muted || document.hidden || !audio.currentTime) return Promise.resolve();
+  flow.out = true;
+  const v0 = audio.volume, t0 = performance.now();
+  return new Promise(res => {
+    const id = setInterval(() => {
+      const k = Math.max(0, 1 - (performance.now() - t0) / ms);
+      audio.volume = v0 * curve(k);
+      if (k <= 0) { clearInterval(id); flow.out = false; res(); }
+    }, 16);
+  });
+}
 function skipBroken(t, why) {
   flow.errors++;
   if (flow.errors > 5) { toast('Nhiều bài liên tiếp không phát được, đã dừng. Kiểm tra mạng hoặc quyền đọc thư mục.'); flow.errors = 0; return; }
@@ -2333,6 +2349,7 @@ function skipBroken(t, why) {
 }
 async function play(id, fromAuto) {
   const t = tracks.find(x => x.id === id); if (!t) return;
+  const tok = ++flow.tok;
   let src;
   if (t.cloud) {
     // Đã lưu trong máy → phát ngay từ máy; chưa có → phát trực tuyến và lưu vào máy ở chế độ nền
@@ -2353,12 +2370,16 @@ async function play(id, fromAuto) {
     }
     src = URL.createObjectURL(blob);
   }
+  if (!fromAuto) await fadeOutQuick(250);
+  if (tok !== flow.tok) { if (src.startsWith('blob:')) URL.revokeObjectURL(src); return; }   // đã bấm bài khác trong lúc chờ
   if (curUrl && curUrl.startsWith('blob:')) URL.revokeObjectURL(curUrl);
   curUrl = src;
   finishListen(); if (!preview.paused) preview.pause();
-  flow.fadeIn = !!fromAuto && settings.fade > 0; flow.preloaded = null;
+  // Tự qua bài: to dần bằng nửa thời gian "Chuyển bài mượt" (đỡ mất phần dạo đầu); bấm tay: to dần nhẹ 0,4 giây
+  flow.fadeIn = noVolume() ? 0 : fromAuto ? (settings.fade > 0 ? settings.fade / 2 : 0) : 0.4;
+  flow.preloaded = null;
   curId = id; userQ.delete(id); audio.src = curUrl; queueArt([t], true);
-  if (flow.fadeIn) audio.volume = 0; else applyVolume();
+  if (flow.fadeIn && !settings.muted) audio.volume = 0; else applyVolume();
   audio.play().catch(e => {
     // Safari chỉ cho phát khi vừa chạm màn hình; lúc tải bài từ bộ nhớ lâu quá thì mất "lượt chạm" → nhắc bấm Phát
     if (e?.name === 'NotAllowedError') { renderPlayState(); toast('Bấm nút ▶ để bắt đầu nghe'); }
@@ -2366,15 +2387,27 @@ async function play(id, fromAuto) {
   renderNow(); markPlayingRows();
 }
 // Mỗi nhịp thời gian: mờ dần cuối bài / to dần đầu bài, và tải trước bài kế tiếp
-function flowTick() {
+// Âm lượng theo vị trí trong bài: mờ dần cuối bài, to dần đầu bài
+function volTick() {
   const d = audio.duration || 0, c = audio.currentTime, f = settings.fade;
-  if (!d) return;   // chưa biết độ dài bài (vừa đổi bài) → chờ, đừng hủy hiệu ứng to dần
-  if (f > 0 && d > f * 3 && !settings.muted) {
-    let k = 1;
-    if (settings.repeat !== 'one' && d - c < f) k = Math.max(0, (d - c) / f);      // mờ dần trước khi hết bài
-    if (flow.fadeIn && c < f) k = Math.min(k, c / f); else if (c >= f) flow.fadeIn = false;   // to dần đầu bài
-    audio.volume = settings.volume * k;
-  } else if (flow.fadeIn) { flow.fadeIn = false; applyVolume(); }
+  if (!d || flow.out || settings.muted || noVolume()) return;   // chưa biết độ dài bài → chờ, đừng hủy hiệu ứng to dần
+  let k = 1;
+  if (f > 0 && d > f * 3 && settings.repeat !== 'one' && d - c < f) k = Math.max(0, (d - c) / f);   // mờ dần trước khi hết bài
+  if (flow.fadeIn) { if (c < flow.fadeIn) k = Math.min(k, c / flow.fadeIn); else flow.fadeIn = 0; }  // to dần đầu bài
+  const v = settings.volume * curve(k);
+  if (Math.abs(audio.volume - v) > 0.002) audio.volume = v;
+}
+// Trình duyệt chỉ báo thời gian ~4 lần/giây → âm lượng đổi theo nấc. Lúc đang mờ/to dần thì chỉnh 20 lần/giây cho mượt.
+setInterval(() => {
+  if (audio.paused || !audio.duration) return;
+  const f = settings.fade, left = audio.duration - audio.currentTime;
+  if (flow.fadeIn || (f > 0 && left < f + 0.5)) volTick();
+}, 50);
+// Mỗi nhịp thời gian: chỉnh âm lượng và tải trước bài kế tiếp
+function flowTick() {
+  const d = audio.duration || 0, c = audio.currentTime;
+  if (!d) return;
+  volTick();
   if (d && c > d * 0.5 && flow.preloaded !== curId) {
     flow.preloaded = curId;
     const next = tracks.find(x => x.id === queue[queue.indexOf(curId) + 1]);
@@ -2795,7 +2828,7 @@ if ('mediaSession' in navigator) {
 }
 
 // Chẩn đoán thanh điều khiển trên thông báo: ghi lại sự kiện phát nhạc + trạng thái, để chụp màn hình gửi lại
-window.APP_VER = 'v30';   // nhớ tăng cùng VERSION trong sw.js
+window.APP_VER = 'v31';   // nhớ tăng cùng VERSION trong sw.js
 const diagLog = [];
 const dlog = m => { diagLog.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (diagLog.length > 40) diagLog.shift(); if (!$('diagOut').classList.contains('hidden')) renderDiag(); };
 for (const ev of ['play', 'playing', 'pause', 'ended', 'stalled', 'waiting', 'error', 'emptied', 'loadedmetadata'])
