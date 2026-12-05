@@ -496,6 +496,7 @@
     <span id="status" class="t2"></span>
     <button class="chip warn hidden" id="permBtn" title="Cho phép đọc thư mục nhạc"><svg class="i xs"><use href="#i-lock"/></svg><span>Cho phép đọc thư mục</span></button>
     <button class="chip warn keep-text hidden" id="reloginBtn" title="Đăng nhập thư viện chung bằng mã mời"><svg class="i xs"><use href="#i-cloud"/></svg><span>Đăng nhập</span></button>
+    <button class="chip hidden" id="userBtn" title="Tài khoản thư viện chung: xem thư viện, đăng xuất"><svg class="i xs"><use href="#i-user"/></svg><span id="userName">Tài khoản</span></button>
     <label class="chip hidden" id="cloudUpBtn" title="Tải nhạc lên thư viện chung cho cả nhóm"><svg class="i xs"><use href="#i-cloud-up"/></svg><span>Tải lên chung</span>
       <input id="cloudIn" type="file" accept="audio/*,.mp3,.m4a,.flac,.wav,.ogg,.opus" multiple hidden></label>
     <button class="chip hidden" id="installBtn" title="Cài app"><svg class="i xs"><use href="#i-download"/></svg><span>Cài app</span></button>
@@ -1201,6 +1202,7 @@ async function loadCloud(initial) {
     if (!cloud.on && !cloud.available) return;   // không có API (vd. bản trên GitHub Pages) → ẩn hẳn thư viện chung
   }
   $('cloudUpBtn').classList.toggle('hidden', !cloud.on);
+  $('userBtn').classList.toggle('hidden', !cloud.on); $('userName').textContent = cloud.user || 'Tài khoản';
   cloudToTracks();
   try { await loadPlaylists(); } catch { }
   renderAll(); queueArt(live());
@@ -1221,14 +1223,27 @@ async function cloudLogin() {
 async function cloudLogout() {
   if (!confirm('Đăng xuất khỏi thư viện chung trên máy này? Các bài đã lưu vào máy sẽ bị xóa khỏi máy.')) return;
   try { await apiFetch('logout', { method: 'POST' }); } catch { }
+  // Đang nghe bài của thư viện chung → dừng hẳn, bỏ các bài chung khỏi hàng chờ
+  if (curId && curId.startsWith('c:')) { audio.pause(); audio.removeAttribute('src'); audio.load(); curId = null; }
+  queue = queue.filter(id => !id.startsWith('c:')); queueBase = queueBase.filter(id => !id.startsWith('c:'));
+  for (const id of [...userQ]) if (id.startsWith('c:')) userQ.delete(id);
   for (const k of cloud.cached) await cacheDel(k);
   await metaSet('cloudLib', null);
   Object.assign(cloud, { on: false, user: '', owner: false, items: [], totalBytes: 0, cached: new Set() });
   tracks = tracks.filter(t => !t.cloud);
   PL.shared = []; await metaSet('sharedPl', null);
-  $('cloudUpBtn').classList.add('hidden'); needLogin();
-  go({ type: 'home' });
+  $('cloudUpBtn').classList.add('hidden'); $('userBtn').classList.add('hidden'); needLogin();
+  toast('Đã đăng xuất khỏi thư viện chung');
+  renderAll(); go({ type: 'home' });
 }
+$('userBtn').onclick = e => {
+  e.stopPropagation();
+  showMenu([
+    { label: 'Mở thư viện chung', icon: 'cloud', run: () => go({ type: 'cloud' }) },
+    { sep: true },
+    { label: 'Đăng xuất', icon: 'x', danger: true, run: cloudLogout },
+  ], $('userBtn'), `<div class="m-head"><div style="min-width:0"><div class="t1">${esc(cloud.user || 'Tài khoản')}</div><div class="t2">${cloud.owner ? 'Chủ thư viện chung' : 'Thành viên thư viện chung'}</div></div></div>`);
+};
 // Lưu cả bài vào máy ở chế độ nền, để lần sau nghe offline và không tải lại
 const caching = new Set();
 async function cacheSong(t) {
@@ -2863,7 +2878,7 @@ if ('mediaSession' in navigator) {
 }
 
 // Chẩn đoán thanh điều khiển trên thông báo: ghi lại sự kiện phát nhạc + trạng thái, để chụp màn hình gửi lại
-window.APP_VER = 'v32';   // nhớ tăng cùng VERSION trong sw.js
+window.APP_VER = 'v33';   // nhớ tăng cùng VERSION trong sw.js
 const diagLog = [];
 const dlog = m => { diagLog.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (diagLog.length > 40) diagLog.shift(); if (!$('diagOut').classList.contains('hidden')) renderDiag(); };
 for (const ev of ['play', 'playing', 'pause', 'ended', 'stalled', 'waiting', 'error', 'emptied', 'loadedmetadata'])
