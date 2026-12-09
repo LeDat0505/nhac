@@ -468,6 +468,13 @@
   .np-mobile-ctrls .ctrls { justify-content: space-between; }
   .np-mobile-ctrls #playBtn2 { width: 60px; height: 60px; border-radius: 50%; background: #fff; color: #1a0d33; }
   .np-mobile-ctrls .seek { display: flex !important; }
+  /* Ô gõ theo nhịp để đo độ trễ */
+  .tap-pad { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 130px; margin-top: 4px;
+             border-radius: 18px; border: 2px dashed rgba(240, 171, 252, .5); background: rgba(126, 34, 206, .25); font: 700 18px var(--display); color: #fff;
+             touch-action: manipulation; }
+  .tap-pad small { font: 500 12px Inter, system-ui, sans-serif; color: var(--muted); }
+  .tap-pad.hit { background: rgba(217, 70, 239, .45); }
+  .tap-pad.hidden { display: none; }
   /* Cửa sổ nhỏ: ẩn nút nếu trình duyệt không hỗ trợ; sáng nút khi đang mở */
   .no-mini .mini-btn { display: none !important; }
   .mini-btn.on { color: #f0abfc; }
@@ -559,7 +566,8 @@
       </div>
       <div class="np-card lyr-card">
         <div class="hd"><span>LỜI BÀI HÁT</span>
-          <button id="lyrAuto" class="lyr-auto" title="Tự tìm lời trên mạng (LRCLIB) khi bài không có sẵn lời"></button></div>
+          <span style="display:flex;gap:6px"><button id="lyrDelayBtn" class="lyr-auto off" title="Độ trễ lời: cho lời khớp với tiếng khi nghe qua loa / tai nghe bluetooth">TRỄ: 0</button>
+          <button id="lyrAuto" class="lyr-auto" title="Tự tìm lời trên mạng (LRCLIB) khi bài không có sẵn lời"></button></span></div>
         <div class="lyrics" id="lyrics"><p class="lyr-msg">Chọn một bài để xem lời.</p></div>
         <div class="lyr-src" id="lyrSrc"></div>
       </div>
@@ -631,6 +639,7 @@
   <div class="row-btns">
     <button class="soft-btn solid" id="autoplayBtn" title="Hết danh sách thì tự nối thêm bài hợp gu thay vì dừng">Tự phát tiếp</button>
     <button class="soft-btn solid" id="fadeBtn" title="Cuối bài nhỏ dần, đầu bài sau to dần (iPhone không hỗ trợ)">Chuyển bài mượt</button>
+    <button class="soft-btn solid" id="delayOpenBtn" title="Cho lời bài hát khớp với tiếng khi nghe qua loa / tai nghe bluetooth">Lời trễ</button>
     <button class="soft-btn solid" id="diagBtn" title="Xem vì sao thanh điều khiển trên thông báo không hiện">Kiểm tra thông báo</button>
   </div>
   <pre id="diagOut" class="diag hidden"></pre>
@@ -641,6 +650,31 @@
     <div><div class="top"><span>Độ phủ tím</span><b id="tintVal">75%</b></div><input id="tint" class="slider" type="range" min="35" max="95" value="75"></div>
     <div><div class="top"><span>Độ mờ kính các khung</span><b id="blurVal">18px</b></div><input id="blur" class="slider" type="range" min="0" max="32" value="18"></div>
   </div>
+</dialog>
+
+<!-- 4b. HỘP THOẠI ĐỘ TRỄ LỜI (loa / tai nghe bluetooth) -->
+<dialog id="delayDlg">
+  <div class="dlg-head">
+    <div><div class="dlg-icon"><svg class="i"><use href="#i-mic"/></svg></div>
+      <div><h3>Độ trễ lời bài hát</h3><p>Cho lời khớp với tiếng khi nghe qua loa bluetooth</p></div></div>
+    <button class="icon-btn" data-close><svg class="i"><use href="#i-x"/></svg></button>
+  </div>
+  <p class="hint">Loa và tai nghe bluetooth phát tiếng chậm hơn một chút, nên lời chạy trước tiếng hát. Đặt độ trễ để lời chờ tiếng. Mỗi máy lưu riêng; đổi loa thì đo lại.</p>
+  <div class="slide-row" style="border-top:0;padding-top:0">
+    <div><div class="top"><span>Lời trễ</span><b id="lyrDelayVal">0 giây</b></div><input id="lyrDelay" class="slider" type="range" min="0" max="1500" step="10" value="0"></div>
+  </div>
+  <div class="row-btns" style="margin-top:12px">
+    <button class="soft-btn solid" data-delay="-50">− 0,05 giây</button>
+    <button class="soft-btn solid" data-delay="50">+ 0,05 giây</button>
+    <button class="soft-btn solid" data-delay="reset">Về 0</button>
+  </div>
+  <span class="lbl">Đo tự động</span>
+  <div class="row-btns">
+    <button class="soft-btn solid primary" id="delayQuick" title="Hỏi trình duyệt loa đang trễ bao nhiêu (nhanh, nhưng loa bluetooth hay báo thiếu)">Tự đo nhanh</button>
+    <button class="soft-btn solid" id="delayTapStart" title="Nghe tiếng bíp và gõ theo nhịp, chính xác hơn với loa bluetooth">Đo bằng cách gõ theo nhịp</button>
+  </div>
+  <button id="delayTap" class="tap-pad hidden">GÕ VÀO ĐÂY<small>đúng lúc nghe tiếng bíp • hoặc bấm phím cách</small></button>
+  <p class="hint" id="delayMsg" style="margin-top:10px"></p>
 </dialog>
 
 <!-- 5. HỘP THOẠI THƯ MỤC LIÊN KẾT -->
@@ -1415,9 +1449,11 @@ async function loadLyrics() {
   $('lyrSrc').textContent = (SRC_LABEL[res.src] || '') + (lyr.data.synced ? '' : ' • lời không có mốc thời gian');
   syncLyrics(true);
 }
+// Thời điểm để tính dòng lời: sớm 0,15 giây cho kịp đọc, rồi lùi lại theo độ trễ loa/tai nghe (bluetooth) người dùng đặt
+const lyrNow = () => audio.currentTime + 0.15 - (settings.lyrDelay || 0) / 1000;
 function syncLyrics(force) {
   if (!lyr.data || !lyr.data.synced) return;
-  const now = audio.currentTime + 0.15, L = lyr.data.lines;
+  const now = lyrNow(), L = lyr.data.lines;
   let i = -1, lo = 0, hi = L.length - 1;
   while (lo <= hi) { const m = (lo + hi) >> 1; if (L[m].t <= now) { i = m; lo = m + 1; } else hi = m - 1; }
   if (i === lyr.idx && !force) return;
@@ -1453,7 +1489,7 @@ function wordTimes(i) {
 }
 function karaoke() {
   if (!lyr.data?.synced || lyr.idx < 0 || !lyr.words?.length) return;
-  const now = audio.currentTime + 0.15 - lyr.data.lines[lyr.idx].t, T = wordTimes(lyr.idx);
+  const now = lyrNow() - lyr.data.lines[lyr.idx].t, T = wordTimes(lyr.idx);
   lyr.words.forEach((w, k) => {
     const x = T[k]; if (!x) return;
     const p = now >= x.e ? 1 : now <= x.s ? 0 : (now - x.s) / (x.e - x.s);
@@ -2688,12 +2724,12 @@ function miniState() {
   const t = tracks.find(x => x.id === curId);
   const d = t && lyr.id === t.id && lyr.data?.synced && lyr.data.lines.length ? lyr.data : null;
   let i = -1;
-  if (d) { const now = audio.currentTime + 0.15, L = d.lines; let lo = 0, hi = L.length - 1;
+  if (d) { const now = lyrNow(), L = d.lines; let lo = 0, hi = L.length - 1;
     while (lo <= hi) { const m = (lo + hi) >> 1; if (L[m].t <= now) { i = m; lo = m + 1; } else hi = m - 1; } }
   return { t, d, i };
 }
 function lineProgress(d, i) {
-  const now = audio.currentTime + 0.15 - d.lines[i].t;
+  const now = lyrNow() - d.lines[i].t;
   return wordTimes(i).map(x => now >= x.e ? 1 : now <= x.s ? 0 : (now - x.s) / (x.e - x.s));
 }
 const lineText = l => l ? (l.text || '♪') : '';
@@ -3008,6 +3044,92 @@ $('lyrAuto').onclick = () => {
   toast(settings.autoLyrics ? 'Đã bật tự tìm lời trên mạng (LRCLIB)' : 'Đã tắt tự tìm lời: chỉ dùng lời có sẵn');
   lyr.id = null; loadLyrics(); renderAutoBtns();
 };
+// ---------- Độ trễ lời (loa / tai nghe bluetooth): chỉnh tay, tự đo nhanh, đo bằng gõ theo nhịp ----------
+const fmtSec = ms => (ms / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' giây';
+function renderDelay() {
+  const v = settings.lyrDelay || 0;
+  $('lyrDelay').value = v; setFill($('lyrDelay')); $('lyrDelayVal').textContent = fmtSec(v);
+  $('lyrDelayBtn').textContent = 'TRỄ: ' + (v ? fmtSec(v).replace(' giây', 's') : '0');
+  $('lyrDelayBtn').classList.toggle('off', !v);
+  $('delayOpenBtn').textContent = 'Lời trễ: ' + (v ? fmtSec(v) : 'không');
+  $('delayOpenBtn').classList.toggle('primary', !!v);
+}
+function setDelay(ms) {
+  settings.lyrDelay = Math.max(0, Math.min(1500, Math.round(ms / 10) * 10)); saveSettings();
+  renderDelay(); syncLyrics(true);
+}
+function openDelayDlg() { $('delayMsg').textContent = ''; renderDelay(); $('delayDlg').showModal(); }
+$('lyrDelayBtn').onclick = openDelayDlg;
+$('delayOpenBtn').onclick = () => { $('bgDlg').close(); openDelayDlg(); };
+$('lyrDelay').oninput = e => setDelay(+e.target.value);
+$$('[data-delay]').forEach(b => b.onclick = () => setDelay(b.dataset.delay === 'reset' ? 0 : (settings.lyrDelay || 0) + +b.dataset.delay));
+const newAudioCtx = () => { const AC = window.AudioContext || window.webkitAudioContext; return AC ? new AC() : null; };
+// Cách 1: hỏi trình duyệt độ trễ đầu ra của loa (Chrome có báo; loa bluetooth đôi khi báo thiếu)
+$('delayQuick').onclick = async () => {
+  const ctx = newAudioCtx();
+  if (!ctx) { $('delayMsg').textContent = 'Trình duyệt này không đo được. Hãy chỉnh tay bằng thanh trượt.'; return; }
+  let lat = 0;
+  try { await ctx.resume(); await sleep(400); lat = (ctx.outputLatency || 0) + (ctx.baseLatency || 0); } finally { ctx.close().catch(() => {}); }
+  if (!lat) { $('delayMsg').textContent = 'Trình duyệt này không cho biết độ trễ của loa. Hãy dùng cách gõ theo nhịp.'; return; }
+  const ms = Math.round(lat * 1000);
+  setDelay(ms);
+  $('delayMsg').textContent = `Trình duyệt báo loa đang trễ khoảng ${fmtSec(ms)}, đã đặt lời trễ theo mức này. Loa bluetooth hay báo thiếu: nếu lời vẫn chạy trước tiếng, hãy đo bằng cách gõ theo nhịp.`;
+};
+// Cách 2: phát tiếng bíp đều, người dùng gõ đúng lúc NGHE thấy → độ lệch giữa lúc phát và lúc gõ = độ trễ loa
+const TAP_N = 14, TAP_WARM = 4, TAP_GAP = 0.8;
+const tapCal = { ctx: null, beats: [], taps: [], running: false, resume: false, timer: 0 };
+function beep(ctx, t, f) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+  o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.1);
+}
+$('delayTapStart').onclick = async () => {
+  if (tapCal.running) return;
+  const ctx = newAudioCtx();
+  if (!ctx) { $('delayMsg').textContent = 'Trình duyệt này không phát được tiếng bíp để đo.'; return; }
+  await ctx.resume();
+  Object.assign(tapCal, { ctx, beats: [], taps: [], running: true, resume: !audio.paused });
+  if (tapCal.resume) audio.pause();   // tạm dừng nhạc cho dễ nghe tiếng bíp
+  const t0 = ctx.currentTime + 1;
+  for (let k = 0; k < TAP_N; k++) { const t = t0 + k * TAP_GAP; beep(ctx, t, k < TAP_WARM ? 660 : 990); tapCal.beats.push(t); }
+  $('delayTap').classList.remove('hidden'); $('delayTap').focus();
+  $('delayMsg').textContent = `Nghe ${TAP_WARM} tiếng bíp trầm đầu tiên để bắt nhịp, rồi gõ vào ô ĐÚNG LÚC nghe mỗi tiếng bíp cao (${TAP_N - TAP_WARM} lần). Gõ theo nhịp, đừng chờ nghe xong mới bấm.`;
+  tapCal.timer = setTimeout(finishTapCal, (1 + TAP_N * TAP_GAP + 0.5) * 1000);
+};
+function tapHit(e) {
+  if (!tapCal.running) return;
+  // đổi thời điểm gõ sang đồng hồ âm thanh (trừ đi khoảng chờ từ lúc gõ tới lúc xử lý)
+  tapCal.taps.push(tapCal.ctx.currentTime - Math.max(0, performance.now() - e.timeStamp) / 1000);
+  const p = $('delayTap'); p.classList.add('hit'); setTimeout(() => p.classList.remove('hit'), 90);
+}
+$('delayTap').addEventListener('pointerdown', tapHit);
+$('delayDlg').addEventListener('keydown', e => {
+  if (tapCal.running && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) tapHit(e); }
+});
+$('delayDlg').addEventListener('close', () => { if (tapCal.running) { clearTimeout(tapCal.timer); finishTapCal(true); } });
+function finishTapCal(cancel) {
+  const { ctx, beats, taps, resume } = tapCal;
+  tapCal.running = false; ctx?.close().catch(() => {});
+  $('delayTap').classList.add('hidden');
+  if (resume) audio.play().catch(() => {});
+  if (cancel) return;
+  // ghép mỗi lần gõ với tiếng bíp cao ngay trước nó; bỏ lần gõ lệch quá (gõ trước bíp > 0,1s hoặc trễ hơn cả nhịp)
+  const d = [];
+  for (const tp of taps) {
+    let best = null;
+    for (const b of beats.slice(TAP_WARM)) { const x = tp - b; if (x > -0.1 && x < TAP_GAP - 0.1 && (best === null || x < best)) best = x; }
+    if (best !== null) d.push(best);
+  }
+  if (d.length < 5) { $('delayMsg').textContent = `Chỉ ghi được ${d.length} lần gõ khớp nhịp, chưa đủ để tính. Thử lại nhé: gõ đều theo từng tiếng bíp cao.`; return; }
+  d.sort((a, b) => a - b);
+  const mid = d[d.length >> 1], spread = d[Math.floor(d.length * 0.8)] - d[Math.floor(d.length * 0.2)];
+  const ms = Math.max(0, Math.round(mid * 1000));
+  setDelay(ms);
+  $('delayMsg').textContent = `Đo được khoảng ${fmtSec(ms)} (từ ${d.length} lần gõ). Đã đặt lời trễ theo mức này.`
+    + (spread > 0.12 ? ' Các lần gõ khá lệch nhau, nên đo lại một lần nữa cho chắc.' : '') + ' Có thể chỉnh thêm bằng thanh trượt.';
+}
+renderDelay();
 $('npClose').onclick = () => document.body.classList.remove('np-open');
 $('fileIn').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
 $('dirIn').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
@@ -3142,7 +3264,7 @@ if ('mediaSession' in navigator) {
 }
 
 // Chẩn đoán thanh điều khiển trên thông báo: ghi lại sự kiện phát nhạc + trạng thái, để chụp màn hình gửi lại
-window.APP_VER = 'v34';   // nhớ tăng cùng VERSION trong sw.js
+window.APP_VER = 'v35';   // nhớ tăng cùng VERSION trong sw.js
 const diagLog = [];
 const dlog = m => { diagLog.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (diagLog.length > 40) diagLog.shift(); if (!$('diagOut').classList.contains('hidden')) renderDiag(); };
 for (const ev of ['play', 'playing', 'pause', 'ended', 'stalled', 'waiting', 'error', 'emptied', 'loadedmetadata'])
