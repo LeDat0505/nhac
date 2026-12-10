@@ -341,6 +341,7 @@ async function deleteSong(env, st, id, user) {
 
 // ---------- Playlist chung: mỗi playlist một khóa "pl:<id>" = {name, by, items:[id bài], at} ----------
 const MAX_PL_ITEMS = 2000;
+const MAX_PL_COVER = 200000;   // ~150 KB ảnh, đủ cho ảnh vuông 320px
 async function listPlaylists(env) {
   const keys = [];
   let cursor;
@@ -355,8 +356,13 @@ async function putPlaylist(req, env, id, user) {
   if (!name) return err(400, 'Playlist cần có tên.');
   if (!Array.isArray(b.items) || b.items.length > MAX_PL_ITEMS || !b.items.every(x => typeof x === 'string' && ID_RE.test(x)))
     return err(400, 'Danh sách bài không hợp lệ.');
+  // Ảnh bìa: ảnh JPEG nhỏ dạng data URL (app tự thu về 320×320). null = bỏ ảnh; không gửi (app bản cũ) = giữ ảnh cũ
+  if (b.cover !== undefined && b.cover !== null &&
+      !(typeof b.cover === 'string' && b.cover.length <= MAX_PL_COVER && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.cover)))
+    return err(400, 'Ảnh bìa playlist không hợp lệ hoặc quá lớn.');
   const old = await env.INDEX.get('pl:' + id, 'json');
-  const pl = { name, by: old?.by || user.name, items: [...new Set(b.items)], at: Date.now(), editedBy: user.name };
+  const cover = b.cover === undefined ? old?.cover || null : b.cover;
+  const pl = { name, by: old?.by || user.name, items: [...new Set(b.items)], at: Date.now(), editedBy: user.name, ...(cover ? { cover } : {}) };
   await env.INDEX.put('pl:' + id, JSON.stringify(pl));
   return json({ item: { id, ...pl } });
 }

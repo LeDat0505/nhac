@@ -23,6 +23,17 @@ j = await (await call('GET', 'playlists', null, B)).json();
 check('Người khác thấy playlist', j.items.length === 1 && j.items[0].id === P && j.items[0].items[1] === S2);
 r = await call('PUT', 'playlists/' + P, { name: 'Nhạc chill', items: [S2] }, B); j = await r.json();
 check('Bạn khác sửa được, giữ người tạo', r.status === 200 && j.item.by === 'Minh' && j.item.editedBy === 'Lan' && j.item.items.length === 1);
+// Ảnh bìa playlist
+const IMG = 'data:image/jpeg;base64,' + 'A'.repeat(4000);
+r = await call('PUT', 'playlists/' + P, { name: 'Nhạc chill', items: [S2], cover: IMG }, B); j = await r.json();
+check('Đặt ảnh bìa', r.status === 200 && j.item.cover === IMG);
+r = await call('PUT', 'playlists/' + P, { name: 'Nhạc chill', items: [S1, S2] }, A); j = await r.json();
+check('App bản cũ (không gửi ảnh) vẫn giữ ảnh', r.status === 200 && j.item.cover === IMG && j.item.items.length === 2);
+check('Người khác thấy ảnh bìa', (await (await call('GET', 'playlists', null, OWNER)).json()).items[0].cover === IMG);
+check('Ảnh không phải data URL → 400', (await call('PUT', 'playlists/' + P, { name: 'x', items: [], cover: 'https://evil.example/a.jpg' }, A)).status === 400);
+check('Ảnh quá lớn → 400', (await call('PUT', 'playlists/' + P, { name: 'x', items: [], cover: 'data:image/jpeg;base64,' + 'A'.repeat(300000) }, A)).status === 400);
+r = await call('PUT', 'playlists/' + P, { name: 'Nhạc chill', items: [S2], cover: null }, A); j = await r.json();
+check('Bỏ ảnh bìa', r.status === 200 && !('cover' in j.item));
 check('Thiếu tên → 400', (await call('PUT', 'playlists/' + P, { name: ' ', items: [] }, A)).status === 400);
 check('Id bài lạ → 400', (await call('PUT', 'playlists/' + P, { name: 'x', items: ['../x'] }, A)).status === 400);
 check('Id playlist lạ → 404', (await call('PUT', 'playlists/abc', { name: 'x', items: [] }, A)).status === 404);
