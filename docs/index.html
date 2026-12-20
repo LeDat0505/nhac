@@ -333,20 +333,19 @@
   @media (prefers-reduced-motion: reduce) { .vinyl { animation: none; } .tonearm { transition: none; } }
 
   /* Lời bài hát */
-  .lyrics { max-height: 30vh; min-height: 90px; overflow-y: auto; scroll-behavior: smooth; padding: 4px 2px 40px; position: relative;
+  .lyrics { max-height: 30vh; min-height: 90px; overflow-y: auto; padding: 4px 2px 40px; position: relative;
             -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 80%, transparent); mask-image: linear-gradient(transparent, #000 12%, #000 80%, transparent); }
   .lyrics p { margin: 0; padding: 5px 4px; border-radius: 8px; font-size: 15px; font-weight: 600; line-height: 1.4; color: rgba(233, 213, 255, .42);
               transition: color .25s, transform .25s; transform-origin: left center; }
   .lyrics.synced p { cursor: pointer; } .lyrics.synced p:hover { background: rgba(107, 33, 168, .35); }
   .lyrics p.cur { color: rgba(255, 255, 255, .38); transform: scale(1.04); }
   /* Karaoke: từ đã hát sáng lên, từ đang hát tô dần từ trái sang phải */
-  .lyrics .w { transition: color .15s, text-shadow .3s; }
-  .lyrics p.cur .w.on { color: #fff; text-shadow: 0 0 10px rgba(240, 171, 252, .9), 0 0 22px rgba(217, 70, 239, .55); }
-  .lyrics p.cur .w.part { color: transparent; -webkit-background-clip: text; background-clip: text;
-    background-image: linear-gradient(90deg, #fff calc(var(--p) - 4%), #f5d0fe var(--p), rgba(255, 255, 255, .38) calc(var(--p) + 4%));
-    filter: drop-shadow(0 0 6px rgba(232, 121, 249, .7)); }
-  .lyrics:not(.synced) p.cur .w { color: inherit; }
-  @media (prefers-reduced-motion: reduce) { .lyrics p.cur .w.part { color: #fff; background: none; } }
+  /* Một kiểu tô duy nhất từ đầu tới cuối từ (--p: 0→1), không đổi class giữa chừng nên không chớp.
+     Mép sáng nằm ngoài chữ khi --p = 0 và --p = 1. Ánh hồng hiện dần khi từ bắt đầu được hát (.lit) */
+  .lyrics.synced p.cur .w { color: transparent; -webkit-background-clip: text; background-clip: text; transition: filter .35s;
+    background-image: linear-gradient(90deg, #fff calc(var(--p, 0) * 116% - 12%), #f5d0fe calc(var(--p, 0) * 116% - 8%), rgba(255, 255, 255, .38) calc(var(--p, 0) * 116% - 4%)); }
+  .lyrics.synced p.cur .w.lit { filter: drop-shadow(0 0 6px rgba(232, 121, 249, .75)); }
+  @media (prefers-reduced-motion: reduce) { .lyrics.synced p.cur .w.lit { color: #fff; background: none; } }
   .lyrics p.done { color: rgba(233, 213, 255, .65); }
   .lyrics:not(.synced) p { color: rgba(243, 232, 255, .85); font-weight: 500; }
   .lyrics p.lyr-msg { color: var(--muted); font-weight: 500; font-size: 13px; cursor: default; }
@@ -1854,7 +1853,17 @@ async function loadLyrics() {
 // Thời điểm để tính dòng lời: sớm 0,15 giây cho kịp đọc, rồi lùi lại theo độ trễ loa/tai nghe (bluetooth) người dùng đặt
 // và theo độ lệch riêng của bài (lời trên mạng hay lệch so với bản nhạc trong máy: bản radio, bản album…)
 const songOff = () => (settings.lyrOff || {})[curId] || 0;
-const lyrNow = () => audio.currentTime + 0.15 - (settings.lyrDelay || 0) / 1000 - songOff();
+// Đồng hồ mượt: điện thoại chỉ cập nhật audio.currentTime vài lần/giây (nhảy nấc), nên giữa 2 lần cập nhật
+// tự đếm tiếp bằng đồng hồ máy. Lệch nhỏ thì kéo về từ từ (không giật lùi), lệch lớn (tua, chuyển bài, nghẽn mạng) thì nhảy theo luôn
+const clk = { t: 0, at: 0, real: -1 };
+function audioNow() {
+  const real = audio.currentTime, now = performance.now();
+  if (audio.paused || audio.seeking || audio.readyState < 3) { clk.t = clk.real = real; clk.at = now; return real; }
+  const est = clk.t + (now - clk.at) / 1000 * audio.playbackRate;
+  if (real !== clk.real) { clk.real = real; clk.t = Math.abs(est - real) > 0.3 ? real : est + (real - est) * 0.3; clk.at = now; return clk.t; }
+  return est;
+}
+const lyrNow = () => audioNow() + 0.15 - (settings.lyrDelay || 0) / 1000 - songOff();
 function syncLyrics(force) {
   if (!lyr.data || !lyr.data.synced) return;
   const now = lyrNow(), L = lyr.data.lines;
@@ -1869,12 +1878,27 @@ function syncLyrics(force) {
   if (!el) return;
   el.classList.add('cur');
   lyr.words = [...el.querySelectorAll('.w')];
-  if (Date.now() - lyr.userScroll > 3000) box.scrollTop = el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2;   // không giật khi người dùng đang tự cuộn
+  if (Date.now() - lyr.userScroll > 3000) scrollLyr(box, el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2, force);   // không giật khi người dùng đang tự cuộn
   karaoke();
+}
+// Tự cuộn tới dòng đang hát: chạy chậm dần trong 0,5 giây, cùng một nhịp trên mọi trình duyệt. Người dùng chạm cuộn thì dừng ngay
+function scrollLyr(box, to, instant) {
+  cancelAnimationFrame(lyr.scrollRaf);
+  const from = box.scrollTop, d = to - from, t0 = performance.now(), start = lyr.userScroll;
+  if (instant || reduceMotion || Math.abs(d) < 2) { box.scrollTop = to; return; }
+  const step = now => {
+    if (lyr.userScroll !== start) return;
+    const u = Math.min(1, (now - t0) / 500);
+    box.scrollTop = from + d * (1 - (1 - u) ** 3);
+    if (u < 1) lyr.scrollRaf = requestAnimationFrame(step);
+  };
+  lyr.scrollRaf = requestAnimationFrame(step);
 }
 function lineWords(l) { return l.words || l.text.split(' ').filter(Boolean).map(text => ({ text })); }
 // Mốc bắt đầu/kết thúc của từng từ trong dòng (tính 1 lần / dòng).
-// Có mốc từng từ (LRC nâng cao) thì dùng; không thì chia theo số chữ, giả sử dòng hát trong khoảng tới dòng sau
+// Có mốc từng từ (LRC nâng cao) thì dùng; không thì đoán: dòng hát kéo dài gần hết khoảng tới dòng sau
+// (tối đa ~9 chữ/giây cho dòng có đoạn nhạc dạo dài phía sau), đầu và cuối câu chậm hơn giữa câu như khi hát thật
+const singWarp = c => c + 0.35 * Math.sin(2 * Math.PI * c) / (2 * Math.PI);   // c: phần chữ đã hát (0→1) → phần thời gian
 function wordTimes(i) {
   const L = lyr.data.lines, l = L[i];
   if (l._wt) return l._wt;
@@ -1885,25 +1909,26 @@ function wordTimes(i) {
     out = ws.map((w, k) => ({ s: w.t, e: k + 1 < ws.length ? ws[k + 1].t : Math.max(w.t + 0.3, end) }));
   } else {
     const chars = ws.reduce((n, w) => n + w.text.length + 1, 0) || 1;
-    const dur = Math.max(0.6, Math.min(gap * 0.9, chars * 0.075 + 0.8));   // ~13 chữ/giây, không quá 90% khoảng trống
+    const dur = Math.max(0.6, Math.min(gap * 0.92, chars / 9 + 0.6));
     let acc = 0;
-    out = ws.map(w => { const s = acc / chars * dur; acc += w.text.length + 1; return { s, e: acc / chars * dur }; });
+    out = ws.map(w => { const s = singWarp(acc / chars) * dur; acc += w.text.length + 1; return { s, e: singWarp(acc / chars) * dur }; });
   }
   return (l._wt = out);
 }
 function karaoke() {
   if (!lyr.data?.synced || lyr.idx < 0 || !lyr.words?.length) return;
-  const now = lyrNow() - lyr.data.lines[lyr.idx].t, T = wordTimes(lyr.idx);
-  lyr.words.forEach((w, k) => {
-    const x = T[k]; if (!x) return;
-    const p = now >= x.e ? 1 : now <= x.s ? 0 : (now - x.s) / (x.e - x.s);
-    w.classList.toggle('on', p >= 1);
-    w.classList.toggle('part', p > 0 && p < 1);
-    if (p > 0 && p < 1) w.style.setProperty('--p', (p * 100).toFixed(1) + '%');
+  paintWords(lyr.words, lineProgress(lyr.data, lyr.idx));
+}
+// Tô từng từ theo tiến độ 0→1. Chỉ ghi lại style khi giá trị đổi để đỡ tốn công trình duyệt
+function paintWords(words, P) {
+  words.forEach((w, k) => {
+    const p = P[k] ?? 0, v = p.toFixed(3);
+    if (w._p !== v) { w._p = v; w.style.setProperty('--p', v); }
+    if ((p > 0) !== w._lit) { w._lit = p > 0; w.classList.toggle('lit', p > 0); }
   });
 }
-// Chạy mượt 60 khung/giây khi đang phát và đang nhìn thấy (ẩn app thì trình duyệt tự dừng, không tốn pin)
-(function karaokeLoop() { if (!audio.paused && !document.hidden) karaoke(); requestAnimationFrame(karaokeLoop); })();
+// Mỗi khung hình (60 lần/giây) khi đang phát và đang nhìn thấy: đổi dòng đúng lúc + tô chữ (ẩn app thì trình duyệt tự dừng, không tốn pin)
+(function karaokeLoop() { if (!audio.paused && !document.hidden) { syncLyrics(); karaoke(); } requestAnimationFrame(karaokeLoop); })();
 
 // =====================================================================
 //  ẢNH BÌA TỰ TÌM (iTunes Search) cho bài thiếu bìa
@@ -3272,8 +3297,8 @@ const MINI_CSS = `
   .lyr p{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .dim{font-size:12px;color:rgba(233,213,255,.45)}
   .cur{font-size:17px;font-weight:700;color:rgba(255,255,255,.4)}
-  .w.on{color:#fff;text-shadow:0 0 10px rgba(240,171,252,.8)}
-  .w.part{color:transparent;-webkit-background-clip:text;background-clip:text;background-image:linear-gradient(90deg,#fff calc(var(--p) - 4%),#f5d0fe var(--p),rgba(255,255,255,.4) calc(var(--p) + 4%))}
+  .w{color:transparent;-webkit-background-clip:text;background-clip:text;transition:filter .35s;background-image:linear-gradient(90deg,#fff calc(var(--p,0)*116% - 12%),#f5d0fe calc(var(--p,0)*116% - 8%),rgba(255,255,255,.4) calc(var(--p,0)*116% - 4%))}
+  .w.lit{filter:drop-shadow(0 0 5px rgba(240,171,252,.75))}
   body.nolyr .lyr{display:none} body.nolyr .top{flex:1} body.nolyr .cv{width:min(110px,42vh);height:min(110px,42vh)}
   body.nolyr .ti{font-size:18px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .bot{display:flex;align-items:center;gap:8px;font-size:11px;color:rgba(233,213,255,.75);font-variant-numeric:tabular-nums}
@@ -3338,11 +3363,7 @@ function renderDocMini(d) {
       else l1.textContent = s.i < 0 ? '♪' : lineText(cur);
       mini.words = [...l1.querySelectorAll('.w')];
     }
-    if (s.i >= 0 && mini.words.length) {
-      const P = lineProgress(s.d, s.i);
-      mini.words.forEach((w, k) => { const p = P[k] ?? 0, c = p >= 1 ? 'w on' : p > 0 ? 'w part' : 'w';
-        if (w.className !== c) w.className = c; if (p > 0 && p < 1) w.style.setProperty('--p', (p * 100).toFixed(1) + '%'); });
-    }
+    if (s.i >= 0 && mini.words.length) paintWords(mini.words, lineProgress(s.d, s.i));
   }
   const use = el('mPlay').firstElementChild.firstElementChild, want = '#i-' + (audio.paused ? 'play' : 'pause');
   if (use.getAttribute('href') !== want) use.setAttribute('href', want);
@@ -3359,7 +3380,7 @@ async function openVideoMini() {
   const v = document.createElement('video');
   v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.autoplay = true;
   v.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;bottom:0;left:0';
-  v.srcObject = cv.captureStream(15);
+  v.srcObject = cv.captureStream(30);
   document.body.append(v); mini.video = v;
   await v.play();
   if (v.requestPictureInPicture) await v.requestPictureInPicture();
@@ -3369,8 +3390,8 @@ async function openVideoMini() {
   v.addEventListener('play', () => { if (mini.video === v && audio.paused && curId) audio.play().catch(() => {}); });
   v.addEventListener('leavepictureinpicture', () => { if (mini.video === v) closeMini(); });
   v.addEventListener('webkitpresentationmodechanged', () => { if (mini.video === v && v.webkitPresentationMode !== 'picture-in-picture') closeMini(); });
-  // 10 khung/giây là đủ mượt cho chữ sáng dần; ẩn app thì requestAnimationFrame dừng nên dùng setInterval
-  mini.timer = setInterval(drawVideoMini, 100);
+  // 25 khung/giây cho chữ sáng dần mượt; ẩn app thì requestAnimationFrame dừng nên dùng setInterval
+  mini.timer = setInterval(drawVideoMini, 40);
 }
 audio.addEventListener('play', () => { if (mini.video?.paused) mini.video.play().catch(() => {}); });
 audio.addEventListener('pause', () => { if (mini.video && !mini.video.paused) mini.video.pause(); });
@@ -3537,7 +3558,7 @@ $('lyrics').onclick = e => {
   if (!p || !lyr.data?.synced) return;
   if (lyrSyncOn()) {   // chế độ khớp: câu được bấm phải bắt đầu đúng lúc này (trừ ~0,2 giây phản xạ của tay)
     const t = lyr.data.lines[+p.dataset.i].t;
-    setSongOff(audio.currentTime - 0.2 - (settings.lyrDelay || 0) / 1000 - t);
+    setSongOff(audioNow() - 0.2 - (settings.lyrDelay || 0) / 1000 - t);
     return;
   }
   audio.currentTime = lyr.data.lines[+p.dataset.i].t;
@@ -3837,7 +3858,7 @@ if ('mediaSession' in navigator) {
 }
 
 // Chẩn đoán thanh điều khiển trên thông báo: ghi lại sự kiện phát nhạc + trạng thái, để chụp màn hình gửi lại
-window.APP_VER = 'v38';   // nhớ tăng cùng VERSION trong sw.js
+window.APP_VER = 'v39';   // nhớ tăng cùng VERSION trong sw.js
 const diagLog = [];
 const dlog = m => { diagLog.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (diagLog.length > 40) diagLog.shift(); if (!$('diagOut').classList.contains('hidden')) renderDiag(); };
 for (const ev of ['play', 'playing', 'pause', 'ended', 'stalled', 'waiting', 'error', 'emptied', 'loadedmetadata'])
