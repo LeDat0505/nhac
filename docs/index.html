@@ -485,6 +485,7 @@
 
   /* Máy tính: hẹn giờ và tim đã có ở thanh dưới */
   @media (min-width: 761px) { #sleepBtn2, #npLike { display: none; } }
+  @media (min-width: 1201px) { body.np-off #np { display: none; } }
   /* ---------- Màn hình vừa: ẩn cột phải, mở bằng nút ---------- */
   @media (max-width: 1200px) {
     #np { position: fixed; z-index: 40; right: 8px; top: 64px; bottom: 90px; width: min(360px, calc(100vw - 16px)); box-shadow: -20px 0 60px rgba(0, 0, 0, .6);
@@ -2696,9 +2697,11 @@ async function deletePl(p) {
 }
 
 // ---------- Menu ⋮ ----------
-let menuStack = [], menuAt = 0;
+let menuStack = [], menuAt = 0, menuBtn = null, menuShut = null, downEl = null;
 function closeMenu() { $('popMenu').classList.add('hidden'); $('menuShade').classList.add('hidden'); menuStack = []; }
 function showMenu(items, anchor, head) {
+  if (anchor && anchor === menuShut) { menuShut = null; return; }   // bấm lần 2 vào chính nút đã mở menu = đóng
+  if (anchor) menuBtn = anchor;
   const m = $('popMenu');
   menuStack.push({ items, head }); menuAt = performance.now();
   m.innerHTML = (head || '') + items.map((it, k) => it.sep ? '<div class="m-sep"></div>'
@@ -2723,7 +2726,16 @@ $('popMenu').addEventListener('click', e => {
   closeMenu(); it.run && it.run();
 });
 $('menuShade').onclick = closeMenu;
-document.addEventListener('pointerdown', e => { if (!$('popMenu').classList.contains('hidden') && !e.target.closest('#popMenu')) { if (innerWidth > 760) closeMenu(); } }, true);
+document.addEventListener('pointerdown', e => {
+  downEl = e.target; menuShut = null;
+  if (innerWidth > 760 && !$('popMenu').classList.contains('hidden') && !e.target.closest('#popMenu')) { if (menuBtn?.contains?.(e.target)) menuShut = menuBtn; closeMenu(); }
+}, true);
+// Hộp thoại: bấm ra ngoài = đóng (trừ hộp có ô nhập chữ). Phải nhấn xuống từ bên ngoài, để kéo thanh trượt lố ra ngoài không bị đóng
+document.addEventListener('click', e => {
+  if (e.target !== downEl || !e.target.matches('dialog:not(#loginDlg, #plDlg)')) return;
+  const r = e.target.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.target.close();
+});
 addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
 addEventListener('resize', () => { if (innerWidth > 760) $('menuShade').classList.add('hidden'); });
 function trackMenu(id, anchor) {
@@ -2747,6 +2759,12 @@ function trackMenu(id, anchor) {
   ];
   const head = `<div class="m-head">${coverHTML(artUrl(t), t.album || t.title)}<div style="min-width:0"><div class="t1">${esc(t.title)}</div><div class="t2">${esc(t.artist)}</div></div></div>`;
   menuStack = []; showMenu(items, anchor, head);
+}
+// Khung Đang phát: màn hình rộng thì hiện sẵn (np-off = đang ẩn), hẹp hơn thì ẩn sẵn (np-open = đang mở)
+const npShown = () => innerWidth > 1200 ? !document.body.classList.contains('np-off') : document.body.classList.contains('np-open');
+function showNp(on) {
+  if (innerWidth > 1200) document.body.classList.toggle('np-off', !on); else document.body.classList.toggle('np-open', on);
+  if (on) { lyr.userScroll = 0; syncLyrics(true); }   // khung vừa hiện lại: cuộn về đúng câu đang hát
 }
 function closeNpOnMobile() { if (innerWidth <= 760) document.body.classList.remove('np-open'); }
 $('npMore').onclick = e => { if (curId) trackMenu(curId, e.currentTarget); };
@@ -3508,7 +3526,7 @@ document.addEventListener('click', async e => {
   if (d.plnew !== undefined) return createPl();
   if (d.sleep !== undefined) return sleepMenu(el);
   if (d.jump) return play(d.jump);
-  if (d.np !== undefined) return document.body.classList.toggle('np-open');
+  if (d.np !== undefined) return showNp(!npShown());
   if (d.close !== undefined) return el.closest('dialog').close();
   if (d.preset) { settings.bg = d.preset; settings.bgFromCover = false; bgImageUrl = null; await metaSet('bgImage', null); saveSettings(); return applyBg(); }
   if (d.view) return go({ type: d.view });
@@ -3552,11 +3570,12 @@ $('main').addEventListener('wheel', e => {
 }, { passive: false });
 $('libToggle').onclick = () => { settings.libWide = !settings.libWide; saveSettings(); renderLib(); };
 $('pLike').onclick = $('npLike').onclick = () => curId && toggleLike(curId);
-$('pCover').onclick = $('queueBtn').onclick = () => document.body.classList.toggle('np-open');
+$('pCover').onclick = $('queueBtn').onclick = () => showNp(!npShown());
 // Lời bài hát: mở khung, bấm dòng để tua, bật/tắt tự tìm, không tự cuộn khi người dùng đang cuộn
 $('lyricsBtn').onclick = () => {
-  document.body.classList.add('np-open');
-  document.querySelector('.lyr-card').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  const card = document.querySelector('.lyr-card'), c = card.getBoundingClientRect(), b = card.closest('.np-body').getBoundingClientRect();
+  if (npShown() && Math.min(c.bottom, b.bottom) - Math.max(c.top, b.top) > Math.min(c.height, b.height) - 8) return showNp(false);   // đang thấy lời rồi: bấm lần nữa = ẩn
+  showNp(true); card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 };
 $('lyrics').onclick = e => {
   const p = e.target.closest('p[data-i]');
@@ -3732,7 +3751,7 @@ function finishTapCal(cancel) {
     + (spread > 0.12 ? ' Các lần gõ khá lệch nhau, nên đo lại một lần nữa cho chắc.' : '') + ' Có thể chỉnh thêm bằng thanh trượt.';
 }
 renderDelay();
-$('npClose').onclick = () => document.body.classList.remove('np-open');
+$('npClose').onclick = () => showNp(false);
 $('fileIn').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
 $('dirIn').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
 $('cloudIn').onchange = e => { uploadCloud(e.target.files); e.target.value = ''; };
@@ -3872,7 +3891,7 @@ if ('mediaSession' in navigator) {
 }
 
 // Chẩn đoán thanh điều khiển trên thông báo: ghi lại sự kiện phát nhạc + trạng thái, để chụp màn hình gửi lại
-window.APP_VER = 'v40';   // nhớ tăng cùng VERSION trong sw.js
+window.APP_VER = 'v41';   // nhớ tăng cùng VERSION trong sw.js
 const diagLog = [];
 const dlog = m => { diagLog.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (diagLog.length > 40) diagLog.shift(); if (!$('diagOut').classList.contains('hidden')) renderDiag(); };
 for (const ev of ['play', 'playing', 'pause', 'ended', 'stalled', 'waiting', 'error', 'emptied', 'loadedmetadata'])
