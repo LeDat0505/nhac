@@ -143,8 +143,9 @@
 
   /* Cột giữa */
   #main { flex: 1; min-width: 0; overflow-y: auto; padding: 18px 22px 28px; }
-  .pills { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; position: sticky; top: -18px;
-           z-index: 5; padding: 10px 0; margin-top: -10px; }
+  .pills { display: flex; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: -18px;
+           z-index: 5; padding: 10px 22px; margin: -10px -22px 18px; transition: background .2s; }
+  #main.scrolled .pills { background: rgba(24, 12, 46, .97); }   /* đã cuộn: có nền để không đè lên chữ bên dưới */
   .pills > div { display: flex; gap: 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; scroll-behavior: smooth;
                  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding-right: 24px; }
   .pills > div::-webkit-scrollbar { display: none; }
@@ -177,10 +178,10 @@
   .mix .play-fab.now { display: grid; }
 
   .mixes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
-  .mix { padding: 12px; border-radius: 12px; text-align: left; background: rgba(28, 14, 52, .55); border: 1px solid rgba(192, 132, 252, .1);
+  .mix { display: flex; flex-direction: column; padding: 12px; border-radius: 12px; text-align: left; background: rgba(28, 14, 52, .55); border: 1px solid rgba(192, 132, 252, .1);
          transition: all .28s cubic-bezier(.22, 1, .36, 1); position: relative; }
   .mix:hover { background: rgba(59, 24, 108, .65); border-color: rgba(217, 70, 239, .4); transform: translateY(-4px); }
-  .mix .art { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; margin-bottom: 10px; }
+  .mix .art { position: relative; flex: none; aspect-ratio: 1; border-radius: 8px; overflow: hidden; margin-bottom: 10px; }
   .mix .art .cover { width: 100%; height: 100%; }
   .mix .art .shade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(9, 4, 18, .85), transparent 55%); }
   .mix .art .label { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 8px;
@@ -252,11 +253,14 @@
   .hero .kind { font-size: 12px; font-weight: 700; color: #f0abfc; text-transform: uppercase; letter-spacing: .08em; }
   .hero h1 { font-family: var(--display); font-size: clamp(26px, 4vw, 46px); font-weight: 800; margin: 6px 0 8px; line-height: 1.05; word-break: break-word; }
   .hero-actions { display: flex; gap: 10px; margin-bottom: 16px; }
-  .big-play { width: 52px; height: 52px; border-radius: 50%; background: var(--fuchsia); color: #1a0d33; display: grid; place-items: center;
+  .big-play { width: 52px; height: 52px; flex-shrink: 0; border-radius: 50%; background: var(--fuchsia); color: #1a0d33; display: grid; place-items: center;
               box-shadow: 0 8px 26px rgba(217, 70, 239, .5); transition: transform .15s; }
   .big-play:hover { transform: scale(1.06); }
   .ghost-btn { height: 52px; padding: 0 18px; border-radius: 99px; border: 1px solid rgba(216, 180, 254, .3); display: flex; align-items: center; gap: 8px; font-weight: 600; }
   .ghost-btn:hover { background: rgba(107, 33, 168, .4); }
+  .ghost-btn { white-space: nowrap; min-width: 0; } .ghost-btn span { overflow: hidden; text-overflow: ellipsis; }
+  .ghost-btn.icon-only { width: 52px; padding: 0; justify-content: center; flex-shrink: 0; }
+  .sort-btn.on { color: #f0abfc; border-color: rgba(240, 171, 252, .6); }
 
   .empty { text-align: center; padding: 12vh 20px; color: var(--muted); line-height: 1.8; }
   .empty h2 { font-family: var(--display); color: var(--text); font-size: 24px; margin: 0 0 6px; }
@@ -351,9 +355,8 @@
   .lyrics p.lyr-msg { color: var(--muted); font-weight: 500; font-size: 13px; cursor: default; }
   .lyrics p.gap { min-height: 14px; }
   .lyr-src { font-size: 10px; color: var(--muted); margin-top: 4px; }
-  .lyr-auto { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 99px; border: 1px solid rgba(240, 171, 252, .4); color: #f0abfc; }
-  .lyr-auto.off { color: var(--muted); border-color: var(--line); }
-  .lyr-ex { padding: 2px 6px; display: grid; place-items: center; }
+  .lyr-btn { width: 32px; height: 32px; margin: -8px 0; border-radius: 50%; display: grid; place-items: center; color: #f0abfc; }
+  .lyr-btn:hover { background: rgba(107, 33, 168, .5); color: #fff; }
   /* Lời bài hát toàn màn hình: nền ảnh bìa phóng to, mờ, trôi chậm */
   .lyr-full { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; color: #fff; overflow: hidden; background: #0d0620;
               animation: lfIn .35s cubic-bezier(.2, .8, .2, 1); --lfs: 30px; }
@@ -462,6 +465,9 @@
   .slide-row .top { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 8px; }
   .slide-row .top b { color: #f0abfc; font-variant-numeric: tabular-nums; }
   .slide-row input { width: 100%; }
+  .adv { border-top: 1px solid rgba(168, 85, 247, .2); margin-bottom: 8px; }
+  .adv summary { padding: 14px 0; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--muted); } .adv summary:hover { color: #fff; }
+  .adv .slide-row { border-top: 0; padding: 4px 0 18px; }
   .diag { font: 11px/1.5 ui-monospace, monospace; white-space: pre-wrap; word-break: break-all; background: rgba(0,0,0,.35); border: 1px solid var(--line);
           border-radius: 10px; padding: 10px; margin: 0 0 14px; max-height: 40vh; overflow: auto; color: #e9d5ff; user-select: text; }
   .hint { font-size: 12px; line-height: 1.6; color: var(--muted); margin: 0 0 14px; }
@@ -477,6 +483,8 @@
           background: rgba(126, 34, 206, .25); border: 3px dashed var(--fuchsia); backdrop-filter: blur(4px); }
   .drop.show { display: grid; }
 
+  /* Máy tính: hẹn giờ và tim đã có ở thanh dưới */
+  @media (min-width: 761px) { #sleepBtn2, #npLike { display: none; } }
   /* ---------- Màn hình vừa: ẩn cột phải, mở bằng nút ---------- */
   @media (max-width: 1200px) {
     #np { position: fixed; z-index: 40; right: 8px; top: 64px; bottom: 90px; width: min(360px, calc(100vw - 16px)); box-shadow: -20px 0 60px rgba(0, 0, 0, .6);
@@ -499,8 +507,10 @@
     .workspace { padding: 0 6px 6px; }
     #lib { display: none; }
     #main { padding: 14px 12px 24px; }
-    .pills { top: -14px; }
-    .quick { grid-template-columns: 1fr; }
+    .pills { top: -14px; padding: 10px 12px; margin: -10px -12px 14px; }
+    .quick { gap: 8px; }
+    .q-card, .q-card .cover { height: 48px; } .q-card .cover { width: 48px; } .q-card { gap: 8px; }
+    .q-card .t1 { font-size: 12px; padding-right: 8px; } .q-card:has(.now) .t1 { padding-right: 50px; }
     .mixes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .mix .play-fab { display: none; }
     .row { grid-template-columns: minmax(0, 1fr) 34px 40px 30px; padding: 6px; gap: 6px; }
@@ -508,6 +518,8 @@
     .row .like, .row .more { opacity: 1; }
     .hero { flex-direction: column; align-items: flex-start; }
     .hero .cover { width: 140px; height: 140px; }
+    .hero-actions { gap: 8px; align-items: center; } .ghost-btn { height: 44px; padding: 0 12px; gap: 6px; font-size: 13px; }
+    .ghost-btn.icon-only, .sort-btn { width: 44px; padding: 0; justify-content: center; flex-shrink: 0; } .sort-btn span { display: none; }
     #np { inset: 0; top: 0; bottom: 0; right: 0; width: 100%; border-radius: 0; border: 0; z-index: 50; transform: translateY(100%); }
     body.np-open .workspace { z-index: 45; }   /* khung Đang phát phủ toàn màn hình, nằm trên cả thanh dưới */
     #np .np-body { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
@@ -545,7 +557,7 @@
   /* iPhone/iPad */
   .ios body { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
   .ios input:not([type=range]), .ios textarea, .ios select { font-size: 16px !important; }   /* chữ < 16px làm Safari tự phóng to khi gõ */
-  .ios #vol, .ios #fsBtn, .ios label:has(> #dirIn) { display: none !important; }   /* iOS không cho web chỉnh âm lượng, toàn màn hình, chọn thư mục */
+  .ios #vol, .ios #fsBtn { display: none !important; }   /* iOS không cho web chỉnh âm lượng, toàn màn hình */
 </style>
 </head>
 <body>
@@ -571,12 +583,11 @@
     <button class="chip warn hidden" id="permBtn" title="Cho phép đọc thư mục nhạc"><svg class="i xs"><use href="#i-lock"/></svg><span>Cho phép đọc thư mục</span></button>
     <button class="chip warn keep-text hidden" id="reloginBtn" title="Đăng nhập thư viện chung bằng mã mời"><svg class="i xs"><use href="#i-cloud"/></svg><span>Đăng nhập</span></button>
     <button class="chip hidden" id="userBtn" title="Tài khoản thư viện chung: xem thư viện, đăng xuất"><svg class="i xs"><use href="#i-user"/></svg><span id="userName">Tài khoản</span></button>
-    <label class="chip hidden" id="cloudUpBtn" title="Tải nhạc lên thư viện chung cho cả nhóm"><svg class="i xs"><use href="#i-cloud-up"/></svg><span>Tải lên chung</span>
-      <input id="cloudIn" type="file" accept="audio/*,.mp3,.m4a,.flac,.wav,.ogg,.opus" multiple hidden></label>
     <button class="chip hidden" id="installBtn" title="Cài app"><svg class="i xs"><use href="#i-download"/></svg><span>Cài app</span></button>
-    <button class="chip" id="linkBtn" title="Liên kết thư mục nhạc trên máy, tự đồng bộ"><svg class="i xs"><use href="#i-link"/></svg><span>Liên kết thư mục</span></button>
-    <label class="chip" title="Thêm file nhạc"><svg class="i xs"><use href="#i-plus"/></svg><span>Thêm bài</span>
-      <input id="fileIn" type="file" accept="audio/*,.flac,.m4a,.opus" multiple hidden></label>
+    <button class="chip" id="addBtn" title="Thêm nhạc"><svg class="i xs"><use href="#i-plus"/></svg><span>Thêm nhạc</span></button>
+    <input id="cloudIn" type="file" accept="audio/*,.mp3,.m4a,.flac,.wav,.ogg,.opus" multiple hidden>
+    <input id="fileIn" type="file" accept="audio/*,.flac,.m4a,.opus" multiple hidden>
+    <input id="dirIn" type="file" webkitdirectory multiple hidden>
   </div>
 </header>
 
@@ -585,9 +596,8 @@
   <aside id="lib" class="panel">
     <div class="lib-top">
       <div class="lib-title"><svg class="i"><use href="#i-library"/></svg>Thư viện</div>
-      <button class="icon-btn" id="libToggle" title="Mở rộng / thu gọn thư viện"><svg class="i"><use href="#i-library"/></svg></button>
-      <label class="round" title="Thêm thư mục nhạc" style="width:38px;height:38px;cursor:pointer">
-        <svg class="i"><use href="#i-plus"/></svg><input id="dirIn" type="file" webkitdirectory multiple hidden></label>
+      <button class="icon-btn" id="libToggle" title="Mở rộng / thu gọn thư viện"><svg class="i" style="transform:scaleX(-1)"><use href="#i-panel"/></svg></button>
+      <button class="round" data-plnew title="Tạo playlist" style="width:38px;height:38px"><svg class="i"><use href="#i-plus"/></svg></button>
     </div>
     <div class="sep"></div>
     <div id="libList"></div>
@@ -614,7 +624,6 @@
       <div class="np-title">
         <div style="min-width:0"><h2 id="npTitle">Chọn một bài để bắt đầu</h2><p id="npArtist" class="t1"></p></div>
         <div style="display:flex;gap:8px">
-          <button class="circle-btn mini-btn" data-act="mini" title="Cửa sổ nhỏ: nổi trên app khác, có lời bài hát"><svg class="i sm"><use href="#i-pip"/></svg></button>
           <button class="circle-btn" id="npMore" title="Thêm vào playlist, hàng chờ…"><svg class="i sm"><use href="#i-more"/></svg></button>
           <button class="circle-btn" id="npLike" title="Thêm vào Bài hát đã thích"><svg class="i sm"><use href="#i-heart"/></svg></button></div>
       </div>
@@ -630,10 +639,8 @@
       </div>
       <div class="np-card lyr-card">
         <div class="hd"><span>LỜI BÀI HÁT</span>
-          <span style="display:flex;gap:6px"><button id="lyrSyncBtn" class="lyr-auto off" title="Khớp lời riêng cho bài này: bấm vào câu đúng lúc ca sĩ bắt đầu hát">KHỚP</button>
-          <button id="lyrDelayBtn" class="lyr-auto off" title="Độ trễ lời: cho lời khớp với tiếng khi nghe qua loa / tai nghe bluetooth">TRỄ: 0</button>
-          <button id="lyrAuto" class="lyr-auto" title="Tự tìm lời trên mạng (LRCLIB) khi bài không có sẵn lời"></button>
-          <button id="lyrFullBtn" class="lyr-auto lyr-ex" title="Phóng to lời bài hát (toàn màn hình)"><svg class="i xs"><use href="#i-expand"/></svg></button></span></div>
+          <span style="display:flex;gap:4px"><button id="lyrMore" class="lyr-btn" title="Khớp lời, độ trễ loa, tự tìm lời"><svg class="i sm"><use href="#i-more"/></svg></button>
+          <button id="lyrFullBtn" class="lyr-btn" title="Phóng to lời bài hát (toàn màn hình)"><svg class="i sm"><use href="#i-expand"/></svg></button></span></div>
         <div class="lyr-sync hidden" id="lyrSyncBar">
           <p id="lyrSyncMsg">Bấm vào một câu <b>đúng lúc ca sĩ bắt đầu hát câu đó</b>.</p>
           <div><button data-off="-0.2">Lời sớm hơn</button><button data-off="0.2">Lời trễ hơn</button><button data-off="reset">Về 0</button><button data-off="done" class="ok">Xong</button></div>
@@ -706,46 +713,51 @@
       <div><h3>Tùy chỉnh</h3><p>Hình nền, tự tìm trên mạng và cách phát nhạc</p></div></div>
     <button class="icon-btn" data-close><svg class="i"><use href="#i-x"/></svg></button>
   </div>
-  <span class="lbl">1. Chủ đề có sẵn</span>
+  <span class="lbl">Chủ đề có sẵn</span>
   <div class="presets">
     <button class="preset" data-preset="bg-obsidian"><i style="background:linear-gradient(135deg,#581c87,#1e1b4b,#000)"></i>Obsidian</button>
     <button class="preset" data-preset="bg-nebula"><i style="background:linear-gradient(90deg,#9333ea,#c026d3,#4338ca)"></i>Nebula</button>
     <button class="preset" data-preset="bg-cyber"><i style="background:linear-gradient(#a21caf,#1a0d33);border:1px solid #c026d3"></i>Cyber Grid</button>
     <button class="preset" data-preset="bg-velvet"><i style="background:linear-gradient(45deg,#6d28d9,#a855f7)"></i>Velvet</button>
   </div>
-  <span class="lbl">2. Ảnh nền của bạn (tự phủ sắc tím)</span>
+  <span class="lbl">Ảnh nền của bạn (tự phủ sắc tím)</span>
   <div class="row-btns">
     <label class="soft-btn"><svg class="i sm"><use href="#i-upload"/></svg>Chọn ảnh từ máy<input id="bgFile" type="file" accept="image/*" hidden></label>
     <button class="soft-btn solid" id="bgCoverBtn" title="Ánh sáng màu tỏa ra từ ảnh bìa bài đang phát, giống chế độ Ambient của YouTube">Ambient</button>
     <button class="soft-btn solid" id="bgClear">Bỏ ảnh</button>
   </div>
-  <span class="lbl">3. Tự tìm trên mạng cho bài còn thiếu</span>
+  <span class="lbl">Tự tìm trên mạng cho bài còn thiếu</span>
   <div class="row-btns">
     <button class="soft-btn solid" id="autoArtBtn" title="Tìm ảnh bìa trên iTunes cho bài chưa có bìa">Ảnh bìa</button>
     <button class="soft-btn solid" id="autoLyrBtn" title="Tìm lời bài hát trên LRCLIB cho bài chưa có lời">Lời bài hát</button>
     <button class="soft-btn solid" id="autoDiscBtn" title="Gợi ý bài mới qua Deezer dựa trên ca sĩ bạn hay nghe">Khám phá</button>
   </div>
   <p class="hint" style="margin-top:-12px">Khi bật, tên bài và ca sĩ được gửi tới iTunes (ảnh bìa), LRCLIB (lời) và Deezer + iTunes (khám phá) để tìm. Không gửi file nhạc hay lịch sử nghe.</p>
-  <span class="lbl">4. Phát nhạc</span>
+  <span class="lbl">Phát nhạc</span>
   <div class="row-btns">
     <button class="soft-btn solid" id="autoplayBtn" title="Hết danh sách thì tự nối thêm bài hợp gu thay vì dừng">Tự phát tiếp</button>
     <button class="soft-btn solid" id="fadeBtn" title="Cuối bài nhỏ dần, đầu bài sau to dần (iPhone không hỗ trợ)">Chuyển bài mượt</button>
     <button class="soft-btn solid" id="delayOpenBtn" title="Cho lời bài hát khớp với tiếng khi nghe qua loa / tai nghe bluetooth">Lời trễ</button>
-    <button class="soft-btn solid" id="diagBtn" title="Xem vì sao thanh điều khiển trên thông báo không hiện">Kiểm tra thông báo</button>
   </div>
-  <pre id="diagOut" class="diag hidden"></pre>
-  <span class="lbl">5. Ngôn ngữ</span>
+  <span class="lbl">Ngôn ngữ</span>
   <div class="row-btns">
     <button class="soft-btn solid" data-lang="vi">Tiếng Việt</button>
     <button class="soft-btn solid" data-lang="en">English</button>
   </div>
-  <div style="display:flex;align-items:center;gap:10px;margin:0 0 14px"><span class="hint" id="verLine" style="margin:0;flex:1"></span>
-    <button class="soft-btn solid" id="updBtn">Kiểm tra cập nhật</button></div>
+  <details class="adv">
+    <summary>Nâng cao</summary>
   <div class="slide-row">
     <div id="ambRow"><div class="top"><span>Độ mạnh Ambient</span><b id="ambVal">60%</b></div><input id="ambStr" class="slider" type="range" min="10" max="100" value="60"></div>
     <div><div class="top"><span>Độ phủ tím</span><b id="tintVal">75%</b></div><input id="tint" class="slider" type="range" min="35" max="95" value="75"></div>
     <div><div class="top"><span>Độ mờ kính các khung</span><b id="blurVal">18px</b></div><input id="blur" class="slider" type="range" min="0" max="32" value="18"></div>
   </div>
+    <div class="row-btns">
+      <button class="soft-btn solid" id="diagBtn" title="Xem vì sao thanh điều khiển trên thông báo không hiện">Kiểm tra thông báo</button>
+    </div>
+    <pre id="diagOut" class="diag hidden"></pre>
+  </details>
+  <div style="display:flex;align-items:center;gap:10px"><span class="hint" id="verLine" style="margin:0;flex:1"></span>
+    <button class="soft-btn solid" id="updBtn">Kiểm tra cập nhật</button></div>
 </dialog>
 
 <!-- 4b. HỘP THOẠI ĐỘ TRỄ LỜI (loa / tai nghe bluetooth) -->
@@ -817,7 +829,7 @@
     <li>Kéo xuống, chọn <b>Thêm vào MH chính</b> (Add to Home Screen), bật <b>Mở dưới dạng ứng dụng web</b> nếu có → <b>Thêm</b>.</li>
     <li>Mở app từ icon chữ <b>N</b> tím và <b>đăng nhập lại bằng mã mời</b> một lần.</li>
   </ol>
-  <p class="hint" style="margin-top:10px">Nút ☁↑ để tải nhạc lên chỉ hiện sau khi đăng nhập.</p>
+  <p class="hint" style="margin-top:10px">Muốn tải nhạc lên cho cả nhóm: đăng nhập rồi bấm nút +.</p>
 </dialog>
 
 <dialog id="plDlg">
@@ -1073,7 +1085,7 @@ const saveSettings = () => localStorage.setItem('mm-settings', JSON.stringify(se
 //  trên giao diện (cả chữ hiện ra sau này: thông báo, menu…) theo bảng I18N_EN + các mẫu I18N_PAT
 // =====================================================================
 const LANG = settings.lang === 'en' ? 'en' : 'vi';
-const HAS_VI = /[À-ỹđĐ]/, maybeVi = k => HAS_VI.test(k) || k.startsWith('LOA ');
+const HAS_VI = /[À-ỹđĐ]/, maybeVi = k => HAS_VI.test(k);
 const nOf = (n, one, many) => `${n} ${+n === 1 ? one : many}`;
 const decComma = s => s.replace(/(\d),(\d)/g, '$1.$2');
 const I18N_EN = new Map(Object.entries({
@@ -1083,18 +1095,17 @@ const I18N_EN = new Map(Object.entries({
   'Cho phép đọc thư mục nhạc': 'Allow reading the music folder', 'Cho phép đọc thư mục': 'Allow folder access',
   'Đăng nhập thư viện chung bằng mã mời': 'Sign in to the shared library with an invite code', 'Đăng nhập': 'Sign in',
   'Tài khoản thư viện chung: xem thư viện, đăng xuất': 'Shared library account: open library, sign out', 'Tài khoản': 'Account',
-  'Tải nhạc lên thư viện chung cho cả nhóm': 'Upload music to the shared library for the group', 'Tải lên chung': 'Upload',
-  'Cài app': 'Install app', 'Liên kết thư mục nhạc trên máy, tự đồng bộ': 'Link a music folder on this device (auto-sync)',
-  'Liên kết thư mục': 'Link folder', 'Thêm file nhạc': 'Add music files', 'Thêm bài': 'Add songs', 'Thư viện': 'Library',
-  'Mở rộng / thu gọn thư viện': 'Expand / collapse library', 'Thêm thư mục nhạc': 'Add music folder',
-  'Tạo playlist': 'Create playlist', 'Riêng hoặc chung': 'Private or shared', 'Riêng hoặc chung cả nhóm': 'Private or shared with the group',
+  'Cài app': 'Install app', 'Thêm nhạc': 'Add music', 'Liên kết thư mục (tự đồng bộ)': 'Link a folder (auto-sync)',
+  'Liên kết thư mục': 'Link folder', 'Thêm cả thư mục vào máy này': 'Add a whole folder to this device', 'Thư viện': 'Library',
+  'Mở rộng / thu gọn thư viện': 'Expand / collapse library', 'Nâng cao': 'Advanced',
+  'Tạo playlist': 'Create playlist', 'Riêng hoặc chung cả nhóm': 'Private or shared with the group',
   'Danh sách nhạc của bạn': 'Your music list', 'Danh sách': 'Playlist', 'Tự động': 'Automatic', 'Chung': 'Shared',
   'Playlist chung': 'Shared playlist', 'Thư viện chung': 'Shared library', 'Mới thêm': 'Recently added',
   'Bài hát đã thích': 'Liked songs', 'Danh sách tự động': 'Automatic list',
   // tab, tiêu đề mục
   'Tất cả': 'All', 'Bài hát': 'Songs', 'Ca sĩ': 'Artists', 'Đã thích': 'Liked', 'Đang phát': 'Now playing',
-  'Ca sĩ & album': 'Artists & albums', 'Không tìm thấy bài nào.': 'No songs found.', 'Mix của bạn': 'Your mixes',
-  'Xem tất cả': 'See all', 'Mới thêm gần đây': 'Recently added', 'Tất cả bài hát': 'All songs', 'Nhạc của cả nhóm': "The group's music",
+  'Ca sĩ & album': 'Artists & albums', 'Không tìm thấy bài nào.': 'No songs found.', 'Đổi tên, ảnh bìa, xóa': 'Rename, cover, delete',
+  'Mới thêm gần đây': 'Recently added', 'Tất cả bài hát': 'All songs', 'Nhạc của cả nhóm': "The group's music",
   'Chưa có bài nào mang tên album trong thẻ thông tin.': 'No songs have an album name in their tags yet.',
   'Chưa có bài nào trong thư viện chung.': 'The shared library is empty.', 'Tải nhạc lên': 'Upload music',
   'Đăng xuất khỏi thư viện chung': 'Sign out of the shared library',
@@ -1108,7 +1119,7 @@ const I18N_EN = new Map(Object.entries({
   'Thư viện đang trống': 'Your library is empty',
   'Liên kết thư mục nhạc trên máy để app tự lấy nhạc và tự cập nhật,': 'Link a music folder on this device so the app picks up and updates your music,',
   'hoặc thêm file / kéo thả nhạc vào cửa sổ này.': 'or add files / drag and drop music into this window.',
-  'Bấm “Thêm bài”, mở thư mục nhạc trong máy,': 'Tap “Add songs”, open the music folder on your phone,',
+  'Bấm “Thêm bài vào máy này”, mở thư mục nhạc,': 'Tap “Add songs to this device”, open the music folder,',
   'giữ ngón tay lên một bài rồi chọn tất cả.': 'press and hold a song, then select all.',
   'Tải lên thư viện chung': 'Upload to the shared library', 'Đăng nhập thư viện chung': 'Sign in to the shared library',
   'Thêm bài vào máy này': 'Add songs to this device', 'Nên mở bằng Chrome': 'Better to open in Chrome',
@@ -1130,9 +1141,7 @@ const I18N_EN = new Map(Object.entries({
   'Cửa sổ nhỏ: nổi trên app khác, có lời bài hát': 'Mini player: floats over other apps, with lyrics',
   'Cửa sổ nhỏ: nổi trên tab khác, có lời bài hát': 'Mini player: floats over other tabs, with lyrics',
   'Thêm vào playlist, hàng chờ…': 'Add to playlist, queue…', 'Thêm vào Bài hát đã thích': 'Add to Liked songs',
-  'LỜI BÀI HÁT': 'LYRICS', 'KHỚP': 'SYNC', 'Khớp lời riêng cho bài này: bấm vào câu đúng lúc ca sĩ bắt đầu hát': 'Sync lyrics for this song: tap a line right when the singer starts it',
-  'Độ trễ lời: cho lời khớp với tiếng khi nghe qua loa / tai nghe bluetooth': 'Lyrics delay: match lyrics to the sound on Bluetooth speakers / headphones',
-  'Tự tìm lời trên mạng (LRCLIB) khi bài không có sẵn lời': 'Find lyrics online (LRCLIB) when a song has none',
+  'LỜI BÀI HÁT': 'LYRICS', 'Khớp lời bài này': 'Sync lyrics for this song', 'Khớp lời, độ trễ loa, tự tìm lời': 'Lyrics sync, speaker delay, auto-find', 'Tự tìm lời': 'Auto-find lyrics',
   'Phóng to lời bài hát (toàn màn hình)': 'Full-screen lyrics', 'Bấm vào một câu': 'Tap a line',
   'đúng lúc ca sĩ bắt đầu hát câu đó': 'right when the singer starts singing it', ', hoặc chỉnh bằng nút.': ', or adjust with the buttons.',
   'Lời sớm hơn': 'Lyrics earlier', 'Lời trễ hơn': 'Lyrics later', 'Về 0': 'Reset', 'Xong': 'Done',
@@ -1141,7 +1150,6 @@ const I18N_EN = new Map(Object.entries({
   'Không tải được lời lúc này.': "Couldn't load lyrics right now.", 'Bài này không có sẵn lời. Bật “Tự tìm” để tìm trên mạng.': 'No lyrics for this song. Turn on “Auto-find” to search online.',
   'Chưa có lời cho bài này.': 'No lyrics for this song yet.', 'Lời có sẵn trong file': 'Lyrics from the file',
   'Nguồn: LRCLIB (lrclib.net)': 'Source: LRCLIB (lrclib.net)', 'Lời do thành viên nhập': 'Lyrics added by a member', 'lời không có mốc thời gian': 'lyrics without timestamps',
-  'TỰ TÌM: BẬT': 'AUTO-FIND: ON', 'TỰ TÌM: TẮT': 'AUTO-FIND: OFF',
   'TIẾP THEO': 'UP NEXT', 'Xóa hàng chờ': 'Clear queue', 'Kéo để đổi thứ tự': 'Drag to reorder', 'HÀNG CHỜ': 'QUEUED', 'Bỏ khỏi hàng chờ': 'Remove from queue',
   'Danh sách chờ đang trống.': 'The queue is empty.', 'Hết danh sách: phát lại từ đầu.': 'End of list: starting over.',
   'Hết danh sách: sẽ tự phát tiếp bài hợp gu của bạn.': 'End of list: autoplay will continue with songs you like.',
@@ -1153,20 +1161,20 @@ const I18N_EN = new Map(Object.entries({
   'Thả nhạc vào đây': 'Drop music here', 'Bỏ thích': 'Unlike', 'Thích': 'Like', 'Đã lưu vào máy, nghe được offline': 'Saved on this device, plays offline',
   'Thư viện chung • đã lưu vào máy, nghe được offline': 'Shared library • saved on this device, plays offline',
   // hộp thoại Tùy chỉnh
-  'Hình nền, tự tìm trên mạng và cách phát nhạc': 'Background, online search and playback', '1. Chủ đề có sẵn': '1. Themes',
-  '2. Ảnh nền của bạn (tự phủ sắc tím)': '2. Your own background (purple tint added)', 'Chọn ảnh từ máy': 'Choose an image',
+  'Hình nền, tự tìm trên mạng và cách phát nhạc': 'Background, online search and playback', 'Chủ đề có sẵn': 'Themes',
+  'Ảnh nền của bạn (tự phủ sắc tím)': 'Your own background (purple tint added)', 'Chọn ảnh từ máy': 'Choose an image',
   'Ánh sáng màu tỏa ra từ ảnh bìa bài đang phát, giống chế độ Ambient của YouTube': "Colored glow from the current song's cover, like YouTube's Ambient mode",
-  'Bỏ ảnh': 'Remove image', '3. Tự tìm trên mạng cho bài còn thiếu': '3. Find missing info online',
+  'Bỏ ảnh': 'Remove image', 'Tự tìm trên mạng cho bài còn thiếu': 'Find missing info online',
   'Tìm ảnh bìa trên iTunes cho bài chưa có bìa': 'Find cover art on iTunes for songs without one', 'Ảnh bìa': 'Cover art',
   'Tìm lời bài hát trên LRCLIB cho bài chưa có lời': 'Find lyrics on LRCLIB for songs without them', 'Khám phá': 'Discover',
   'Gợi ý bài mới qua Deezer dựa trên ca sĩ bạn hay nghe': 'Suggest new songs via Deezer based on artists you play',
   'Khi bật, tên bài và ca sĩ được gửi tới iTunes (ảnh bìa), LRCLIB (lời) và Deezer + iTunes (khám phá) để tìm. Không gửi file nhạc hay lịch sử nghe.': 'When on, song titles and artists are sent to iTunes (covers), LRCLIB (lyrics) and Deezer + iTunes (discover). Music files and listening history are never sent.',
-  '4. Phát nhạc': '4. Playback', 'Hết danh sách thì tự nối thêm bài hợp gu thay vì dừng': 'When the list ends, keep playing songs you like instead of stopping',
+  'Phát nhạc': 'Playback', 'Hết danh sách thì tự nối thêm bài hợp gu thay vì dừng': 'When the list ends, keep playing songs you like instead of stopping',
   'Tự phát tiếp': 'Autoplay', 'Cuối bài nhỏ dần, đầu bài sau to dần (iPhone không hỗ trợ)': 'Fade out at the end, fade in the next song (not on iPhone)',
   'Chuyển bài mượt': 'Crossfade', 'Cho lời bài hát khớp với tiếng khi nghe qua loa / tai nghe bluetooth': 'Match lyrics to the sound on Bluetooth speakers / headphones',
   'Lời trễ': 'Lyrics delay', 'Xem vì sao thanh điều khiển trên thông báo không hiện': "See why the notification media controls don't show",
   'Kiểm tra thông báo': 'Check notifications', 'Kiểm tra cập nhật': 'Check for updates', 'Độ mạnh Ambient': 'Ambient strength',
-  'Độ phủ tím': 'Purple tint', 'Độ mờ kính các khung': 'Glass blur', '5. Ngôn ngữ': '5. Language',
+  'Độ phủ tím': 'Purple tint', 'Độ mờ kính các khung': 'Glass blur', 'Ngôn ngữ': 'Language',
   // hộp thoại độ trễ
   'Độ trễ lời bài hát': 'Lyrics delay', 'Cho lời khớp với tiếng khi nghe qua loa bluetooth': 'Match lyrics to the sound on Bluetooth speakers',
   'Loa và tai nghe bluetooth phát tiếng chậm hơn một chút, nên lời chạy trước tiếng hát. Đặt độ trễ để lời chờ tiếng. Mỗi máy lưu riêng; đổi loa thì đo lại.': 'Bluetooth speakers and headphones play sound slightly late, so lyrics run ahead of the singing. Set a delay so lyrics wait for the sound. Saved per device; measure again if you change speakers.',
@@ -1196,7 +1204,7 @@ const I18N_EN = new Map(Object.entries({
   'rồi': 'then', 'Kéo xuống, chọn': 'Scroll down, choose', 'Thêm vào MH chính': 'Add to Home Screen', '(Add to Home Screen), bật': ', turn on',
   'Mở dưới dạng ứng dụng web': 'Open as Web App', 'nếu có →': 'if shown →', 'Thêm': 'Add', 'Mở app từ icon chữ': 'Open the app from the purple',
   'tím và': 'icon and', 'đăng nhập lại bằng mã mời': 'sign in again with your invite code', 'một lần.': 'once.',
-  'Nút ☁↑ để tải nhạc lên chỉ hiện sau khi đăng nhập.': 'The ☁↑ upload button only appears after you sign in.',
+  'Muốn tải nhạc lên cho cả nhóm: đăng nhập rồi bấm nút +.': 'To upload music for the group: sign in, then tap the + button.',
   'Thêm app vào màn hình chính': 'Add the app to your Home screen', 'Dùng Chrome trên Android': 'Use Chrome on Android',
   'Bạn đang mở bằng trình duyệt khác. Cần mở bằng': "You're using a different browser. Open it in", 'trước:': 'first:',
   'Trong Chrome, bấm': 'In Chrome, tap', '(góc trên bên phải).': '(top right corner).', 'Chọn': 'Choose', 'Thêm vào màn hình chính': 'Add to Home screen',
@@ -1249,6 +1257,7 @@ const I18N_PREFIX = new Map(Object.entries({
   'Không xóa được': "Couldn't delete", 'Không nghe thử được': "Couldn't play preview", 'Không tải được gợi ý': "Couldn't load suggestions",
   'Không mở được cửa sổ nhỏ': "Couldn't open the mini player", 'Hẹn giờ tắt nhạc': 'Sleep timer', 'Ảnh bìa': 'Cover art', 'Lời bài hát': 'Lyrics',
   'Khám phá': 'Discover', 'Tự phát tiếp': 'Autoplay', 'Chuyển bài mượt': 'Crossfade', 'Lời trễ': 'Lyrics delay', 'Ambient': 'Ambient',
+  'Khớp lời bài này': 'Sync lyrics for this song', 'Độ trễ loa bluetooth': 'Bluetooth speaker delay',
   'Không lưu được (có thể hết dung lượng)': "Couldn't save (storage may be full)",
 }));
 const I18N_PAT = [
@@ -1260,7 +1269,6 @@ const I18N_PAT = [
   [/^tạo bởi (.+)$/, (m, a) => 'by ' + a], [/^(.+) sửa gần nhất$/, (m, a) => 'last edited by ' + a],
   [/^còn (\d+) phút$/, (m, n) => n + ' min left'], [/^([\d,.]+) giây$/, (m, n) => decComma(n) + ' s'],
   [/^(✓ )?(.+): (bật|tắt)$/, (m, c, a, v) => (c || '') + tr(a) + ': ' + (v === 'bật' ? 'on' : 'off')],
-  [/^LOA (.+)$/, (m, v) => 'SPEAKER ' + decComma(v)], [/^KHỚP (.+)$/, (m, v) => 'SYNC ' + decComma(v)],
   [/^Bài này: lời (trễ|sớm) hơn ([\d,]+) giây\. Bấm vào một câu$/, (m, d, n) => `This song: lyrics ${decComma(n)} s ${d === 'trễ' ? 'later' : 'earlier'}. Tap a line`],
   [/^Đang thêm (\d+)\/(\d+)…$/, (m, a, b) => `Adding ${a}/${b}…`], [/^Đã thêm (\d+) bài$/, (m, n) => `Added ${nOf(n, 'song', 'songs')}`],
   [/^Đang quét "(.+)"… (\d+) file$/, (m, f, n) => `Scanning "${f}"… ${n} files`],
@@ -1301,7 +1309,7 @@ const I18N_PAT = [
   [/^Chỉ ghi được (\d+) lần gõ khớp nhịp, .*$/, (m, n) => `Only ${n} taps matched the beat, not enough to measure. Try again: tap evenly with each high beep.`],
   [/^Đo được khoảng ([\d,]+ giây) \(từ (\d+) lần gõ\)\. Đã đặt lời trễ theo mức này\.( Các lần gõ khá lệch nhau, nên đo lại một lần nữa cho chắc\.)? Có thể chỉnh thêm bằng thanh trượt\.$/,
     (m, v, n, s) => `Measured about ${tr(v)} (from ${n} taps). Lyrics delay set to match.${s ? ' Your taps were quite uneven, so measure again to be sure.' : ''} You can fine-tune with the slider.`],
-  [/^Xem tất cả (\d+) bài$/, (m, n) => `See all ${nOf(n, 'song', 'songs')}`], [/^Mix Không rõ ca sĩ$/, () => 'Mix Unknown artist'],
+  [/^Xem tất cả (\d+) bài$/, (m, n) => `See all ${nOf(n, 'song', 'songs')}`],
   [/^([−+]) ([\d,]+) giây$/, (m, s, n) => `${s} ${decComma(n)} s`],
   [/^Phiên bản (.+)$/, (m, v) => 'Version ' + v], [/^Bạn đang dùng bản mới nhất \((.+)\)\.$/, (m, v) => `You're on the latest version (${v}).`],
   [/^Có bản mới (.+), đang cập nhật…$/, (m, v) => `New version ${v} available, updating…`],
@@ -1365,7 +1373,7 @@ function i18nWatch(doc) {
 }
 if (LANG === 'en') { const cf = window.confirm.bind(window); window.confirm = m => cf(tr(m)); }
 i18nWatch(document);
-// Nút chọn ngôn ngữ (Tùy chỉnh → 5): lưu rồi mở lại trang để mọi chữ đổi theo
+// Nút chọn ngôn ngữ (Tùy chỉnh → Ngôn ngữ): lưu rồi mở lại trang để mọi chữ đổi theo
 document.querySelectorAll('[data-lang]').forEach(b => {
   b.classList.toggle('primary', b.dataset.lang === LANG);
   b.onclick = () => { if (b.dataset.lang === LANG) return; settings.lang = b.dataset.lang; saveSettings(); location.reload(); };
@@ -1386,7 +1394,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const icon = (name, cls = 'sm') => `<svg class="i ${cls}"><use href="#i-${name}"/></svg>`;
 const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const live = () => tracks.filter(t => !t.hidden);
-const ACCENTS = ['#c084fc', '#e879f9', '#f472b6', '#818cf8', '#a78bfa', '#f0abfc'];
+
 // Ảnh bìa: dùng ảnh trong file, không có thì tạo khối màu tím theo tên
 function coverStyle(url, seed) {
   if (url) return `background-image:url(${url})`;
@@ -1479,7 +1487,7 @@ async function addFiles(files) {
   setStatus('');
   toast(n ? `Đã thêm ${n} bài` : 'Các bài này đã có rồi');
   sortTracks(); renderAll(); queueArt(live());
-  askAddToPl(ids, $('fileIn').closest('label'));
+  askAddToPl(ids, $('addBtn'));
 }
 function sortTracks() { tracks.sort((a, b) => (a.artist + a.album + a.title).localeCompare(b.artist + b.album + b.title, 'vi')); }
 
@@ -1642,7 +1650,6 @@ async function loadCloud(initial) {
   } catch (e) {
     if (!cloud.on && !cloud.available) return;   // không có API (vd. bản trên GitHub Pages) → ẩn hẳn thư viện chung
   }
-  $('cloudUpBtn').classList.toggle('hidden', !cloud.on);
   $('userBtn').classList.toggle('hidden', !cloud.on); $('userName').textContent = cloud.user || 'Tài khoản';
   cloudToTracks();
   try { await loadPlaylists(); } catch { }
@@ -1673,7 +1680,7 @@ async function cloudLogout() {
   Object.assign(cloud, { on: false, user: '', owner: false, items: [], totalBytes: 0, cached: new Set() });
   tracks = tracks.filter(t => !t.cloud);
   PL.shared = []; await metaSet('sharedPl', null);
-  $('cloudUpBtn').classList.add('hidden'); $('userBtn').classList.add('hidden'); needLogin();
+  $('userBtn').classList.add('hidden'); needLogin();
   toast('Đã đăng xuất khỏi thư viện chung');
   renderAll(); go({ type: 'home' });
 }
@@ -1753,7 +1760,7 @@ async function uploadCloud(files) {
   setStatus('');
   toast([ok && `Đã tải lên ${ok} bài`, skip && `${skip} bài đã có sẵn`, fail && `${fail} bài lỗi`].filter(Boolean).join(' • ') || 'Không có bài nào được tải lên');
   await loadCloud();
-  askAddToPl(upIds.filter(id => tracks.some(t => t.id === id)), $('cloudIn').closest('label'));
+  askAddToPl(upIds.filter(id => tracks.some(t => t.id === id)), $('addBtn'));
 }
 
 // =====================================================================
@@ -1827,8 +1834,6 @@ const SRC_LABEL = { file: 'Lời có sẵn trong file', lrclib: 'Nguồn: LRCLIB
 async function loadLyrics() {
   const t = tracks.find(x => x.id === curId);
   const box = $('lyrics');
-  $('lyrAuto').textContent = settings.autoLyrics ? 'TỰ TÌM: BẬT' : 'TỰ TÌM: TẮT';
-  $('lyrAuto').classList.toggle('off', !settings.autoLyrics);
   if (!t) { lyr.id = null; box.className = 'lyrics'; box.innerHTML = '<p class="lyr-msg">Chọn một bài để xem lời.</p>'; $('lyrSrc').textContent = ''; return; }
   if (lyr.id === t.id) return;
   lyr.id = t.id; lyr.data = null; lyr.idx = -1;
@@ -2068,12 +2073,19 @@ function trackListen() {
 //  GỢI Ý TỪ THƯ VIỆN: Có thể bạn thích • Bạn bè vừa tải lên • Nghe lại • Mix hôm nay
 // =====================================================================
 const recLists = {};
+const songKey = t => normName(t.title) + '|' + normName(t.artist);
+// Cùng một bài vừa có trong máy vừa có trên thư viện chung → chỉ gợi ý một bản (bản nghe nhiều hơn)
+function uniqSongs() {
+  const m = new Map();
+  for (const t of live()) { const k = songKey(t), o = m.get(k); if (!o || S(t.id).p > S(o.id).p) m.set(k, t); }
+  return [...m.values()];
+}
 const DAY = 86400e3;
 function computeRecs() {
-  const now = Date.now(), all = live();
+  const now = Date.now(), all = uniqSongs();
   // mức "thích" từng ca sĩ / album: lượt nghe − nửa lượt bỏ qua, + thêm nếu bạn bấm ♥
   const aff = new Map(), albAff = new Map();
-  for (const t of all) {
+  for (const t of live()) {
     const s = S(t.id), w = s.p - s.s * 0.5 + (t.liked ? 2 : 0);
     if (!w) continue;
     for (const a of artistKeys(t)) aff.set(a, (aff.get(a) || 0) + w);   // bài "A ft. B" tính cho cả A và B
@@ -2102,7 +2114,7 @@ function computeRecs() {
 // "Mix từ bài này" (kiểu radio theo bài): bài gốc trước, rồi bài cùng ca sĩ / album / ca sĩ hay nghe chung, xen chút bài lạ
 function playSongMix(seed) {
   const keys = new Set(artistKeys(seed)), alb = seed.album ? normName(seed.album) : '';
-  const list = live().filter(t => t.id !== seed.id).map(t => {
+  const list = uniqSongs().filter(t => songKey(t) !== songKey(seed)).map(t => {
     const s = S(t.id);
     let sc = Math.random() * 1.5 + (t.liked ? 1 : 0) + Math.min(s.p, 10) * 0.15 - s.s * 0.5;
     if (artistKeys(t).some(k => keys.has(k))) sc += 3;
@@ -2149,7 +2161,7 @@ function recsHTML() {
 const disc = { items: [], seedsKey: '', loading: false, err: '', playing: null, at: 0 };
 const preview = new Audio();          // máy phát riêng cho đoạn nghe thử (không qua bộ đo nhịp)
 preview.preload = 'none';
-const libKeys = () => new Set(live().map(t => normName(t.title) + '|' + normName(t.artist)));
+const libKeys = () => new Set(live().map(songKey));
 async function loadDiscover(refresh) {
   if (!settings.autoDiscover || !cloud.on || disc.loading) return;
   const seeds = recLists.seeds || computeRecs().seeds;
@@ -2276,7 +2288,7 @@ function renderMain() {
   if (!live().length) {
     html += `<div class="empty"><h2>Thư viện đang trống</h2>
       ${window.showDirectoryPicker ? 'Liên kết thư mục nhạc trên máy để app tự lấy nhạc và tự cập nhật,<br>hoặc thêm file / kéo thả nhạc vào cửa sổ này.'
-                                   : 'Bấm “Thêm bài”, mở thư mục nhạc trong máy,<br>giữ ngón tay lên một bài rồi chọn tất cả.'}
+                                   : 'Bấm “Thêm bài vào máy này”, mở thư mục nhạc,<br>giữ ngón tay lên một bài rồi chọn tất cả.'}
       <div class="acts">${cloud.on ? `<button class="soft-btn solid primary" data-act="cloudup">${icon('cloud-up')}Tải lên thư viện chung</button>`
                        : cloud.available ? `<button class="soft-btn solid primary" data-act="login">${icon('cloud')}Đăng nhập thư viện chung</button>` : ''}
       ${window.showDirectoryPicker ? `<button class="soft-btn solid ${cloud.on ? '' : 'primary'}" data-act="link">${icon('link')}Liên kết thư mục</button>` : ''}
@@ -2305,10 +2317,8 @@ function renderMain() {
     for (const a of ar) { if (quick.length >= 8) break; quick.push({ kind: 'artist', a }); }
     html += `<section><div class="quick">${quick.map(quickCard).join('')}</div></section>`;
     html += recsHTML();
-    html += `<section><div class="sec-head"><h2 class="sec">Mix của bạn</h2><button class="link" data-view="artists">Xem tất cả</button></div>
-             <div class="mixes">${ar.slice(0, 6).map((a, i) => mixCard(a, i)).join('')}</div></section>`;
     list = live().slice().sort((a, b) => (b.added || 0) - (a.added || 0)).slice(0, 30); ctx = 'Mới thêm gần đây';
-    html += `<section><div class="sec-head"><h2 class="sec">Mới thêm gần đây</h2><button class="link" data-view="songs">Xem tất cả ${live().length} bài</button></div>${rowsHTML(list = sortView(list))}</section>`;
+    html += `<section><div class="sec-head"><h2 class="sec">Mới thêm gần đây</h2><button class="link" data-view="songs">Xem tất cả ${live().length} bài</button></div>${rowsHTML(list.slice(0, 5))}</section>`;   // hiện 5, bấm phát vẫn chạy tiếp cả 30
   } else if (view.type === 'songs') {
     list = live(); ctx = 'Tất cả bài hát';
     html += heroHTML({ kind: 'Danh sách', name: 'Tất cả bài hát', sub: `${list.length} bài • ${totalMin(list)} phút`, art: null, seed: 'all', ic: 'note' });
@@ -2335,7 +2345,7 @@ function renderMain() {
     html += list.length ? rowsHTML(list = sortView(list)) : `<p class="t2">Chưa có bài nào được thêm trong ${RECENT_DAYS} ngày qua.</p>`;
   } else if (view.type === 'playlists') {
     const all = allPl();
-    html += `<section><div class="sec-head"><h2 class="sec">Playlist</h2><button class="link" data-plnew>+ Tạo playlist</button></div>
+    html += `<section><div class="sec-head"><h2 class="sec">Playlist</h2></div>
       <div class="mixes"><button class="mix" data-plnew><div class="art"><div class="cover pl-cover">${icon('plus', 'lg')}</div></div>
         <div class="t1" style="font-family:var(--display);font-weight:700">Tạo playlist</div><div class="t2">${cloud.on ? 'Riêng hoặc chung cả nhóm' : 'Danh sách nhạc của bạn'}</div></button>
       ${recent().length ? recentCard() : ''}${all.map(plCard).join('')}</div></section>`;
@@ -2347,9 +2357,7 @@ function renderMain() {
     html += heroHTML({ kind: pl.shared ? `Playlist chung • tạo bởi ${pl.by || '?'}` : 'Playlist', name: pl.name,
       sub: `${list.length} bài • ${totalMin(list)} phút${pl.shared && pl.editedBy && pl.editedBy !== pl.by ? ' • ' + pl.editedBy + ' sửa gần nhất' : ''}`,
       art: pl.cover || firstArt(list), seed: pl.id, ic: 'queue',
-      extra: `<button class="ghost-btn" data-act="plrename">${icon('edit')}Đổi tên</button>`
-           + `<button class="ghost-btn" data-act="plcover" title="Ảnh bìa playlist">${icon('palette')}Ảnh bìa</button>`
-           + (!pl.shared || pl.by === cloud.user || cloud.owner ? `<button class="ghost-btn" data-act="pldelete">${icon('x')}Xóa playlist</button>` : '') });
+      extra: `<button class="ghost-btn icon-only" data-act="plmenu" title="Đổi tên, ảnh bìa, xóa">${icon('more')}</button>` });
     html += list.length ? rowsHTML(list = sortView(list)) : '<p class="t2">Playlist trống. Bấm ⋮ ở một bài bất kỳ rồi chọn “Thêm vào playlist”.</p>';
   } else if (view.type === 'album') {
     const a = albums().find(x => x.key === view.key);
@@ -2392,14 +2400,6 @@ function quickCard(it) {
   return `<button class="q-card" data-open="${it.kind}" data-key="${esc(a.key)}">${coverHTML(firstArt(a.list), a.key, isAlbum ? 'disc' : 'user')}
     <span class="t1">${esc(a.name)}</span><span class="play-fab" data-playgroup="${it.kind}" data-key="${esc(a.key)}">${icon('play', 'sm fill')}</span></button>`;
 }
-function mixCard(a, i) {
-  const c = ACCENTS[i % ACCENTS.length];
-  const others = [...new Set(a.list.map(t => t.album).filter(Boolean))].slice(0, 2).join(', ');
-  return `<button class="mix" data-open="artist" data-key="${esc(a.key)}"><div class="art">${coverHTML(firstArt(a.list), a.key, 'user')}<div class="shade"></div>
-    <div class="label"><i style="background:${c}"></i><span class="t1">Mix ${esc(a.name)}</span></div></div>
-    <span class="play-fab" data-playgroup="artist" data-key="${esc(a.key)}">${icon('play', 'sm fill')}</span>
-    <div class="t2">${a.list.length} bài${others ? ' • ' + esc(others) : ''}</div></button>`;
-}
 function albumCard(a) {
   return `<button class="mix" data-open="album" data-key="${esc(a.key)}"><div class="art">${coverHTML(firstArt(a.list), a.key, 'disc')}</div>
     <span class="play-fab" data-playgroup="album" data-key="${esc(a.key)}">${icon('play', 'sm fill')}</span>
@@ -2414,8 +2414,8 @@ function heroHTML(o) {
   const cv = o.likedArt ? likedCover() : o.recentArt ? recentCover() : coverHTML(o.art, o.seed, o.ic);
   return `<div class="hero ${o.round ? 'artist' : ''}">${cv}<div style="min-width:0"><div class="kind">${o.kind}</div><h1>${esc(o.name)}</h1><div class="t2">${esc(o.sub)}</div></div></div>
     <div class="hero-actions"><button class="big-play" data-act="playall" title="Phát">${icon('play', 'lg fill')}</button>
-    <button class="ghost-btn" data-act="shuffleall">${icon('shuffle')}Phát ngẫu nhiên</button>${o.extra || ''}
-    <button class="ghost-btn sort-btn" data-act="sort" title="Sắp xếp danh sách">${icon('sort')}${SORTS.find(s => s[0] === (settings.sortBy || ''))[1]}</button></div>`;
+    <button class="ghost-btn" data-act="shuffleall">${icon('shuffle')}<span>Phát ngẫu nhiên</span></button>
+    <button class="ghost-btn sort-btn ${settings.sortBy ? 'on' : ''}" data-act="sort" title="Sắp xếp danh sách">${icon('sort')}<span>${SORTS.find(s => s[0] === (settings.sortBy || ''))[1]}</span></button>${o.extra || ''}</div>`;
 }
 // Sắp xếp danh sách (nhớ lựa chọn); trang chủ và kết quả tìm giữ nguyên thứ tự
 const SORTS = [['', 'Mặc định'], ['title', 'Tên bài'], ['artist', 'Ca sĩ'], ['added', 'Mới thêm trước'], ['plays', 'Nghe nhiều nhất']];
@@ -2438,7 +2438,7 @@ function rowsHTML(list) {
     return `<div class="row ${playing ? 'playing' : ''}" data-id="${t.id}">
       <div class="n">${playing ? '<span class="eq"><b></b><b></b><b></b></span>' : i + 1}</div>
       <div class="who">${coverHTML(artUrl(t), t.album || t.title)}<div style="min-width:0"><div class="t1">${esc(t.title)}</div>
-        <div class="t2">${t.cloud ? `<span title="${t.cached ? 'Thư viện chung • đã lưu vào máy, nghe được offline' : 'Thư viện chung'}" style="color:${t.cached ? '#f0abfc' : 'inherit'}">${icon(t.cached ? 'check' : 'cloud', 'xs')}</span> ` : ''}${esc(t.artist)}${t.cloud && t.by ? ' • ' + esc(t.by) : ''}</div></div></div>
+        <div class="t2">${t.cloud ? `<span title="${t.cached ? 'Thư viện chung • đã lưu vào máy, nghe được offline' : 'Thư viện chung'}" style="color:${t.cached ? '#f0abfc' : 'inherit'}">${icon(t.cached ? 'check' : 'cloud', 'xs')}</span> ` : ''}${esc(t.artist)}${t.cloud && t.by && view.type === 'cloud' ? ' • ' + esc(t.by) : ''}</div></div></div>
       <div class="alb">${esc(t.album)}</div>
       <button class="like ${t.liked ? 'on' : ''}" data-like="${t.id}" title="${t.liked ? 'Bỏ thích' : 'Thích'}">${icon('heart')}</button>
       <div class="dur">${fmt(t.duration)}</div>
@@ -2465,8 +2465,6 @@ function renderLib() {
     items.push(`<button class="lib-item ${view.type === 'playlist' && view.key === p.id ? 'active' : ''}" data-open="playlist" data-key="${p.id}" title="${esc(p.name)}">
       ${coverHTML(p.cover || firstArt(l), p.id, 'queue')}<div class="meta"><div class="t1">${esc(p.name)}</div><div class="t2">${p.shared ? 'Playlist chung • ' + esc(p.by || '') : 'Playlist'} • ${l.length} bài</div></div></button>`);
   }
-  items.push(`<button class="lib-item" data-plnew title="Tạo playlist"><div class="cover pl-cover" style="display:grid;place-items:center">${icon('plus')}</div>
-    <div class="meta"><div class="t1">Tạo playlist</div><div class="t2">Riêng hoặc chung</div></div></button>`);
   const al = albums().sort((a, b) => b.added - a.added);
   const groups = al.length ? al.map(a => ({ kind: 'album', a, sub: 'Album • ' + a.artist, ic: 'disc' }))
                            : artists().map(a => ({ kind: 'artist', a, sub: 'Ca sĩ • ' + a.list.length + ' bài', ic: 'user' }));
@@ -2698,11 +2696,11 @@ async function deletePl(p) {
 }
 
 // ---------- Menu ⋮ ----------
-let menuStack = [];
+let menuStack = [], menuAt = 0;
 function closeMenu() { $('popMenu').classList.add('hidden'); $('menuShade').classList.add('hidden'); menuStack = []; }
 function showMenu(items, anchor, head) {
   const m = $('popMenu');
-  menuStack.push({ items, head });
+  menuStack.push({ items, head }); menuAt = performance.now();
   m.innerHTML = (head || '') + items.map((it, k) => it.sep ? '<div class="m-sep"></div>'
     : `<button data-mi="${k}" class="${it.danger ? 'danger' : ''}" role="menuitem">${icon(it.icon || 'note')}<span>${esc(it.label)}</span>${it.sub ? `<span class="chev">›</span>` : ''}</button>`).join('');
   m.classList.remove('hidden');
@@ -2718,6 +2716,7 @@ function showMenu(items, anchor, head) {
 $('popMenu').addEventListener('click', e => {
   e.stopPropagation();
   const b = e.target.closest('[data-mi]'); if (!b) return;
+  if (performance.now() - menuAt < 400) return;   // menu vừa hiện ra dưới ngón tay: bấm đúp không được chọn nhầm dòng mới
   const it = menuStack[menuStack.length - 1].items[+b.dataset.mi];
   if (it.sub) { const sub = it.sub(); return showMenu([{ label: '‹ Quay lại', icon: 'prev', back: true }, { sep: true }, ...sub], null, menuStack[menuStack.length - 1].head); }
   if (it.back) { menuStack.pop(); const prev = menuStack.pop(); return showMenu(prev.items, null, prev.head); }
@@ -3532,13 +3531,19 @@ document.addEventListener('click', async e => {
     case 'hidechrome': sessionStorage.setItem('hideChrome', '1'); return renderMain();
     case 'logout': return cloudLogout();
     case 'mini': return openMini();
-    case 'plrename': { const p = allPl().find(x => x.id === view.key); return p && renamePl(p); }
-    case 'plcover': { const p = allPl().find(x => x.id === view.key); return p && plCoverMenu(p, el); }
-    case 'pldelete': { const p = allPl().find(x => x.id === view.key); return p && deletePl(p); }
+    case 'plmenu': {
+      const p = allPl().find(x => x.id === view.key); if (!p) return;
+      return showMenu([
+        { label: 'Đổi tên', icon: 'edit', run: () => renamePl(p) },
+        { label: 'Ảnh bìa', icon: 'palette', run: () => plCoverMenu(p, el) },
+        ...(!p.shared || p.by === cloud.user || cloud.owner ? [{ sep: true }, { label: 'Xóa playlist', icon: 'x', danger: true, run: () => deletePl(p) }] : []),
+      ], el);
+    }
   }
 });
 $('homeBtn').onclick = () => go({ type: 'home' });
 $('search').oninput = () => renderMain();
+$('main').addEventListener('scroll', () => $('main').classList.toggle('scrolled', $('main').scrollTop > 4), { passive: true });
 // Hàng tab: lăn chuột dọc → cuộn ngang (khi không đủ chỗ hiện hết tab)
 $('main').addEventListener('wheel', e => {
   const row = e.target.closest('.pills > div');
@@ -3566,10 +3571,18 @@ $('lyrics').onclick = e => {
   lyr.userScroll = 0; syncLyrics(true);
 };
 for (const ev of ['wheel', 'touchmove']) $('lyrics').addEventListener(ev, () => { lyr.userScroll = Date.now(); }, { passive: true });
-$('lyrAuto').onclick = () => {
+function toggleAutoLyrics() {
   settings.autoLyrics = !settings.autoLyrics; saveSettings();
   toast(settings.autoLyrics ? 'Đã bật tự tìm lời trên mạng (LRCLIB)' : 'Đã tắt tự tìm lời: chỉ dùng lời có sẵn');
   lyr.id = null; loadLyrics(); renderAutoBtns();
+}
+$('lyrMore').onclick = e => {
+  const o = songOff(), d = settings.lyrDelay || 0;
+  showMenu([
+    { label: 'Khớp lời bài này' + (o ? `: ${o > 0 ? '+' : '−'} ${fmtSec(Math.abs(o) * 1000)}` : ''), icon: 'mic', run: startLyrSync },
+    { label: 'Độ trễ loa bluetooth: ' + (d ? fmtSec(d) : 'không'), icon: 'vol', run: openDelayDlg },
+    { label: 'Tự tìm lời: ' + (settings.autoLyrics ? 'bật' : 'tắt'), icon: 'search', run: toggleAutoLyrics },
+  ], e.currentTarget);
 };
 // ---------- Lời bài hát toàn màn hình: chuyển chính khung #lyrics vào (giữ nguyên karaoke, bấm câu để tua, KHỚP) ----------
 function lyrFullOn() { return !$('lyrFull').classList.contains('hidden'); }
@@ -3610,8 +3623,6 @@ $$('[data-fs]').forEach(b => b.onclick = () => {
 const lyrSyncOn = () => !$('lyrSyncBar').classList.contains('hidden');
 function renderSongOff() {
   const v = songOff(), s = Math.abs(v).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
-  $('lyrSyncBtn').textContent = v ? `KHỚP ${v > 0 ? '+' : '−'}${s}s` : 'KHỚP';
-  $('lyrSyncBtn').classList.toggle('off', !v && !lyrSyncOn());
   $('lyrSyncMsg').innerHTML = (v ? `Bài này: lời ${v > 0 ? 'trễ' : 'sớm'} hơn ${s} giây. ` : '')
     + 'Bấm vào một câu <b>đúng lúc ca sĩ bắt đầu hát câu đó</b>, hoặc chỉnh bằng nút.';
 }
@@ -3627,10 +3638,10 @@ function setLyrSync(on) {
   $('lyrics').closest('.lyr-card').classList.toggle('syncing', on);
   renderSongOff();
 }
-$('lyrSyncBtn').onclick = () => {
+function startLyrSync() {
   if (!lyr.data?.synced) return toast('Bài này chưa có lời có mốc thời gian để khớp.');
   setLyrSync(!lyrSyncOn());
-};
+}
 $$('[data-off]').forEach(b => b.onclick = () => {
   const a = b.dataset.off;
   if (a === 'done') return setLyrSync(false);
@@ -3643,8 +3654,6 @@ const fmtSec = ms => (ms / 1000).toLocaleString('vi-VN', { maximumFractionDigits
 function renderDelay() {
   const v = settings.lyrDelay || 0;
   $('lyrDelay').value = v; setFill($('lyrDelay')); $('lyrDelayVal').textContent = fmtSec(v);
-  $('lyrDelayBtn').textContent = 'LOA ' + (v ? fmtSec(v).replace(' giây', 's') : '0');
-  $('lyrDelayBtn').classList.toggle('off', !v);
   $('delayOpenBtn').textContent = 'Lời trễ: ' + (v ? fmtSec(v) : 'không');
   $('delayOpenBtn').classList.toggle('primary', !!v);
 }
@@ -3653,7 +3662,6 @@ function setDelay(ms) {
   renderDelay(); syncLyrics(true);
 }
 function openDelayDlg() { $('delayMsg').textContent = ''; renderDelay(); $('delayDlg').showModal(); }
-$('lyrDelayBtn').onclick = openDelayDlg;
 $('delayOpenBtn').onclick = () => { $('bgDlg').close(); openDelayDlg(); };
 $('lyrDelay').oninput = e => setDelay(+e.target.value);
 $$('[data-delay]').forEach(b => b.onclick = () => setDelay(b.dataset.delay === 'reset' ? 0 : (settings.lyrDelay || 0) + +b.dataset.delay));
@@ -3732,7 +3740,13 @@ $('reloginBtn').onclick = () => { $('loginErr').textContent = ''; $('loginDlg').
 $('loginForm').onsubmit = e => { e.preventDefault(); cloudLogin(); };
 $('loginKey').oninput = () => { $('loginErr').textContent = ''; };
 addEventListener('online', () => cloud.on && loadCloud());
-$('linkBtn').onclick = () => { if (!folders.length) linkFolder(); else { renderFolders(); $('folderDlg').showModal(); } };
+// Nút + duy nhất: mọi cách thêm nhạc nằm trong một menu
+$('addBtn').onclick = () => showMenu([
+  ...(cloud.on ? [{ label: 'Tải lên thư viện chung', icon: 'cloud-up', run: () => $('cloudIn').click() }, { sep: true }] : []),
+  { label: 'Thêm bài vào máy này', icon: 'note', run: () => $('fileIn').click() },
+  ...(isIOS || isAndroid ? [] : [{ label: 'Thêm cả thư mục vào máy này', icon: 'folder', run: () => $('dirIn').click() }]),
+  ...(window.showDirectoryPicker ? [{ label: 'Liên kết thư mục (tự đồng bộ)', icon: 'link', run: () => { if (!folders.length) linkFolder(); else { renderFolders(); $('folderDlg').showModal(); } } }] : []),
+], $('addBtn'));
 $('addFolderBtn').onclick = () => { $('folderDlg').close(); linkFolder(); };
 $('rescanBtn').onclick = () => { $('folderDlg').close(); syncFolders(true); };
 $('permBtn').onclick = () => syncFolders(true);
@@ -3770,7 +3784,7 @@ $('autoArtBtn').onclick = () => {
   if (settings.autoArt) { artQ.seen.clear(); queueArt(live()); toast('Đang tự tìm ảnh bìa cho bài còn thiếu…'); }
   else { artQ.queue = []; toast('Đã tắt tự tìm ảnh bìa'); }
 };
-$('autoLyrBtn').onclick = () => $('lyrAuto').click();
+$('autoLyrBtn').onclick = toggleAutoLyrics;
 $('autoDiscBtn').onclick = () => {
   settings.autoDiscover = !settings.autoDiscover; saveSettings(); renderAutoBtns();
   if (!settings.autoDiscover) preview.pause();
@@ -3858,7 +3872,7 @@ if ('mediaSession' in navigator) {
 }
 
 // Chẩn đoán thanh điều khiển trên thông báo: ghi lại sự kiện phát nhạc + trạng thái, để chụp màn hình gửi lại
-window.APP_VER = 'v39';   // nhớ tăng cùng VERSION trong sw.js
+window.APP_VER = 'v40';   // nhớ tăng cùng VERSION trong sw.js
 const diagLog = [];
 const dlog = m => { diagLog.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (diagLog.length > 40) diagLog.shift(); if (!$('diagOut').classList.contains('hidden')) renderDiag(); };
 for (const ev of ['play', 'playing', 'pause', 'ended', 'stalled', 'waiting', 'error', 'emptied', 'loadedmetadata'])
@@ -3923,7 +3937,6 @@ $('installBtn').onclick = async () => {
   if (ch?.outcome === 'accepted' && isAndroid) toast('Đang cài… Nếu xong mà không thấy icon, tìm "Vinyl" trong ngăn kéo ứng dụng (vuốt lên ở màn hình chính).');
 };
 addEventListener('appinstalled', () => $('installBtn').classList.add('hidden'));
-if (!window.showDirectoryPicker) $('linkBtn').classList.add('hidden');
 
 // Khởi động
 (async () => {

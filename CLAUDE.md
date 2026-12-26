@@ -51,7 +51,7 @@ Người dùng nói **tiếng Việt**. Hãy trả lời bằng tiếng Việt d
 - **Điện thoại không dùng Web Audio** (`canBeat` = chỉ máy tính), vì dễ làm tắt nhạc khi thoát app. Vòng sóng quanh đĩa than và nhịp "thở" của Ambient trên điện thoại là **mô phỏng**.
 - **POCO/HyperOS:**
   - Thanh điều khiển nhạc nằm ở **Trung tâm điều khiển** (vuốt từ góc phải trên xuống).
-  - Icon chữ N cũ từng mở bằng trình duyệt khác (không phải Chrome), làm nhạc tắt khi thoát app. App có dải nhắc "Mở bằng Chrome" và ô **Tùy chỉnh → Kiểm tra thông báo** để chẩn đoán.
+  - Icon chữ N cũ từng mở bằng trình duyệt khác (không phải Chrome), làm nhạc tắt khi thoát app. App có dải nhắc "Mở bằng Chrome" và ô **Tùy chỉnh → Nâng cao → Kiểm tra thông báo** để chẩn đoán.
   - Cài app bị kẹt thì dùng **⋮ → Thêm vào màn hình chính → Tạo lối tắt**. Thiếu icon thì bật quyền **Lối tắt trên màn hình chính** cho Chrome.
 - KV chậm đồng bộ (tới khoảng 60 giây). App giữ danh sách thêm/xóa tạm trong 5 phút (`pending`) để không thấy bài "nhảy lại".
 - Sửa file bằng heredoc trong Git Bash sẽ **làm mất dấu `\`** (vd. `\n`, `\d` trong regex). Nên dùng công cụ Edit/Write, hoặc viết script Python ra file rồi mới chạy.
